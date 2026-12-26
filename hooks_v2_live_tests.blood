@@ -5406,6 +5406,51 @@ test "jei_v2_sort_order_survives_a_restart" {
     }
 }
 
+test "jei_v2_show_hidden_items_keeps_hidden_rows_with_a_tint" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = jvl_t_make_sim()
+    defer marrow.sim_close(move sim)
+    provide { marrow.SimHost(sim) } {
+        let b: JhkLiveBox = jhk_fresh_box(1u64)
+        b.state = jvl_t_sort_state()
+        refresh_visible_rows(mut b.state)
+        let all: u64 = b.state.visible_rows.len()
+        assert all > 2u64
+        let hidden: u64 = b.state.visible_rows[0].key
+        set_edit_mode(mut b.state, true)
+        assert jei_edit_mode_click(mut b.state, hidden, false) == .Some(true)
+        set_edit_mode(mut b.state, false)
+        assert b.state.visible_rows.len() == all - 1u64
+
+        b.config.show_hidden_ingredients = true
+        let _: bool = jhk_apply_config_to_state(mut b)
+        assert b.state.show_hidden && !b.state.edit_mode
+        assert b.state.visible_rows.len() == all && b.state.visible_rows[0].key == hidden
+        // Only edit mode can hide, so a normal click keeps its meaning.
+        assert jei_edit_mode_click(mut b.state, hidden, false) is .None
+
+        let excl: layout.ExclusionSet = layout.ExclusionSet.new()
+        let (view, _): (JeiSdkOverlayView, u32) = jhk_build_sdk_overlay_view(b.state, 0u32, 854.0f32, 480.0f32, mut excl)
+        assert !view.edit_mode && view.edit_hidden_rgba.len() == view.items.len()
+        assert view.edit_hidden_rgba[0] == jei_gui_color_rgba(.EditModeHiddenIngredientOverlay)
+        assert view.edit_hidden_rgba[1] == 0u32
+
+        // Remembered after a restart. A damaged value keeps the default.
+        let next: JhkLiveBox = jhk_fresh_box(2u64)
+        jhk_load_config_cfg(mut next)
+        assert next.config.show_hidden_ingredients && next.state.show_hidden && next.rows_dirty
+        marrow.Save.cfg_set(JEI_CFG_SHOW_HIDDEN, "yes")
+        let bad: JhkLiveBox = jhk_fresh_box(3u64)
+        jhk_load_config_cfg(mut bad)
+        assert !bad.config.show_hidden_ingredients && !bad.state.show_hidden
+
+        b.config.show_hidden_ingredients = false
+        let _: bool = jhk_apply_config_to_state(mut b)
+        assert b.state.visible_rows.len() == all - 1u64
+        let (off, _): (JeiSdkOverlayView, u32) = jhk_build_sdk_overlay_view(b.state, 0u32, 854.0f32, 480.0f32, mut excl)
+        assert off.edit_hidden_rgba.len() == 0u64
+    }
+}
+
 test "jei_v2_config_screen_options_survive_a_restart" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = jvl_t_make_sim()
     defer marrow.sim_close(move sim)

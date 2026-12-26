@@ -157,6 +157,8 @@ pub struct JeiRuntimeState {
     pub search_history: SearchHistory
     /// Whether ingredient edit/hide mode is currently enabled (persisted in `MTLV`).
     pub edit_mode: bool
+    /// When `true`, hidden ingredients stay in the list with their tint, also outside edit mode.
+    pub show_hidden: bool = false
     /// Most recently synced 1-second tag-ingredient cycle bucket (`last_now_ms / TAG_CYCLE_INTERVAL_MS`).
     pub tag_cycle_step: u64
     /// Modes of the search fields besides the resource ID (defaults to `JeiSearchModes.prefix_only()`).
@@ -233,6 +235,7 @@ pub fn JeiRuntimeState.new() -> JeiRuntimeState {
         catalog_tabs: Vec.new<str>()
         search_history: SearchHistory.new()
         edit_mode: false
+        show_hidden: false
         tag_cycle_step: 0u64
         search_modes: JeiSearchModes.prefix_only()
         inventory_slots: Vec.new<HighlightSlot>()
@@ -1497,6 +1500,15 @@ pub fn set_edit_mode(mut st: JeiRuntimeState, enabled: bool) {
     }
 }
 
+/// Shows or leaves out hidden ingredients outside edit mode and refreshes `st.visible_rows` when
+/// changed.
+pub fn set_show_hidden(mut st: JeiRuntimeState, enabled: bool) {
+    if st.show_hidden != enabled {
+        st.show_hidden = enabled
+        refresh_visible_rows(mut st)
+    }
+}
+
 /// Handles a `Ctrl+Click` (or `Ctrl+Shift+Click` when `hide_mod_wildcard` is `true`) on `key`
 /// while `st.edit_mode` is enabled, toggling `st.subsets` and refreshing `st.visible_rows`.
 ///
@@ -1898,7 +1910,7 @@ priv fn jh_order_matches(order: [u32], n: u64, mut matched: Vec<u32>) {
 
 /// Recomputes `st.state.filtered` and `st.visible_rows` by applying the compiled `st.query`
 /// (seeded by `text.TrigramIndex` when built), filtering out entries hidden by `st.subsets`
-/// (unless `st.edit_mode` is `true`, so hidden entries remain visible to toggle), sorting them by
+/// (unless `st.edit_mode` or `st.show_hidden` is `true`, so hidden entries stay visible), sorting them by
 /// `st.sort_order`, and folding variants via `st.collapses`.
 pub fn refresh_visible_rows(mut st: JeiRuntimeState) {
     if !st.collapses.built && st.collapses.groups.len() > 0u64 {
@@ -1918,7 +1930,7 @@ pub fn refresh_visible_rows(mut st: JeiRuntimeState) {
     jh_order_matches(st.sort_order.view_of(), st.catalog.entries.len(), mut matched)
 
     st.state.filtered.clear()
-    let filter_subsets: bool = !st.edit_mode
+    let filter_subsets: bool = !st.edit_mode && !st.show_hidden
     let check_tags: bool = filter_subsets && st.subsets.hidden_tags.len() > 0u64
     let tag_buf: Vec<u64> = Vec.new<u64>()
     let cn: u64 = st.catalog.entries.len()
@@ -2403,9 +2415,10 @@ priv fn jh_build_overlay_view(st: JeiRuntimeState, ctx: ui.UiContext) -> JeiOver
     let cn: u64 = st.catalog.entries.len()
     let gn: u64 = st.collapses.groups.len()
     let items: Vec<JeiCatalogItem> = Vec.with_capacity<JeiCatalogItem>(hi - lo)
-    let edit_tints: Vec<u32> = if st.edit_mode { Vec.with_capacity<u32>(hi - lo) } else { Vec.new<u32>() }
+    let show_tints: bool = st.edit_mode || st.show_hidden
+    let edit_tints: Vec<u32> = if show_tints { Vec.with_capacity<u32>(hi - lo) } else { Vec.new<u32>() }
     let tag_buf: Vec<u64> = Vec.new<u64>()
-    let check_edit_tags: bool = st.edit_mode && st.subsets.hidden_tags.len() > 0u64
+    let check_edit_tags: bool = show_tints && st.subsets.hidden_tags.len() > 0u64
     let i: u64 = lo
     while i < hi {
         let row: VisibleCatalogRow = st.visible_rows[i]
@@ -2432,7 +2445,7 @@ priv fn jh_build_overlay_view(st: JeiRuntimeState, ctx: ui.UiContext) -> JeiOver
         } else if row.group_index != NO_COLLAPSE_GROUP {
             gopen = true
         }
-        if st.edit_mode {
+        if show_tints {
             let tint: u32 = if SubsetStore.is_key_hidden(st.subsets, row.key) {
                 jei_gui_color_rgba(.EditModeHiddenIngredientOverlay)
             } else if eu < cn && SubsetStore.is_mod_hidden(st.subsets, hash_mod_id(st.catalog.entries[eu].mod_id)) {
