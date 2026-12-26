@@ -2,10 +2,10 @@ namespace jei
 
 // End-to-end `SimHost` live vertical-slice tests for `mods/jei` (`W8-JEI-MEGA`):
 // - Full catalog hydration: `VCAT` v1 (1,400 vanilla items + fluids, including delayed late
-//   arrival and reload after `on_init`), 380 vanilla `MCP1` subtypes, merged `.clot` sections
+//   arrival and reload after `on_init`), 392 vanilla `MCP1` subtypes, merged `.clot` sections
 //   `10` (`MCNT`), `11` (`MRC2`), `12` (`MMDL` probe), and `13` (`MLOC2`), plus `-1` miss and
 //   `-2` stale resilience and strict `IngredientUid` / `storage_key` deduplication.
-// - 1,320 vanilla synthetic recipes + compiled `MRC2` recipes across modded categories.
+// - 1,530 vanilla synthetic recipes + compiled `MRC2` recipes across modded categories.
 // - Extended search (`@mod`, `@eio`, `@rs`, `#tag`, `-negation`, `|`, `$tooltip`, `%tab`, `&id`).
 // - Cross-mod IPC (`jei.open_category`, `jei.show_recipes`, `jei.show_uses`) with clear-on-read.
 // - `[+]` recipe transfer (`net.JeiTransferC2sV2` on `"marrow:recipe_transfer"`), all 4 modes,
@@ -407,11 +407,11 @@ test "jei_v2_live_delayed_hydration_dedup_search_and_reload" {
     provide { marrow.SimHost(sim) } {
         reset_jei_live_state()
 
-        // 1. Cold on_init before VCAT or .clot sections arrive: never 0/0, recipes = 1,320.
+        // 1. Cold on_init before VCAT or .clot sections arrive: never 0/0, recipes = 1,530.
         on_init()
         let c0: JhkHwCounts = jhk_inspect_hw_counts()
-        assert c0.catalog_count >= 380u32
-        assert c0.recipe_count == 1320u32
+        assert c0.catalog_count >= 392u32
+        assert c0.recipe_count == 1530u32
         assert c0.category_count == 58u32
         assert !jhk_inspect_live_hydration().vcat_loaded
 
@@ -429,13 +429,13 @@ test "jei_v2_live_delayed_hydration_dedup_search_and_reload" {
         // Next on_client_tick detects late VCAT + .clot mount and auto-hydrates.
         on_client_tick()
         let c1: JhkHwCounts = jhk_inspect_hw_counts()
-        // 1,400 VCAT + 380 MCP1 subtypes + 9 unique modded entries = 1,789 (stone, water, laser_node block deduped).
-        assert c1.catalog_count == 1789u32
-        assert c1.catalog_count >= 1780u32
-        assert c1.recipe_count == 1323u32
-        assert c1.recipe_count >= 1300u32
+        // 1,400 VCAT + 392 MCP1 subtypes + 9 unique modded entries = 1,801 (stone, water, laser_node block deduped).
+        assert c1.catalog_count == 1801u32
+        assert c1.catalog_count >= 1792u32
+        assert c1.recipe_count == 1533u32
+        assert c1.recipe_count >= 1500u32
         let (dedup_n, dedup_ok): (u32, bool) = jhk_inspect_catalog_dedup_ok()
-        assert dedup_ok && dedup_n == 1789u32
+        assert dedup_ok && dedup_n == 1801u32
         let (empty_ids, zero_keys): (u32, u32) = jhk_inspect_catalog_key_gaps()
         assert empty_ids == 0u32 && zero_keys == 0u32
 
@@ -458,7 +458,7 @@ test "jei_v2_live_delayed_hydration_dedup_search_and_reload" {
             on_client_tick()
             on_hud_2d()
         }
-        assert jhk_inspect_hw_counts().catalog_count == 1789u32
+        assert jhk_inspect_hw_counts().catalog_count == 1801u32
         assert jei_hot_box_snapshot().asset_loads == loads_before
 
         // 4. MLOC2 localization, Title Case fallback, and canonical mod_name.
@@ -490,7 +490,7 @@ test "jei_v2_live_delayed_hydration_dedup_search_and_reload" {
         assert jhk_inspect_search_count("@refinedstorage") == 1u32
         assert jhk_inspect_search_count("@rs") >= 1u32
         assert jhk_inspect_search_count("@laserio") == 2u32
-        assert jhk_inspect_search_count("@minecraft") == 1780u32
+        assert jhk_inspect_search_count("@minecraft") == 1792u32
         assert jhk_inspect_search_count("#ingots") >= 3u32
         assert jhk_inspect_search_count("@mekanism -dust") == 4u32
         assert jhk_inspect_search_count("@enderio | @refinedstorage") == 2u32
@@ -508,7 +508,7 @@ test "jei_v2_live_delayed_hydration_dedup_search_and_reload" {
         marrow.Save.cfg_set(JEI_CFG_VCAT_HEX, vcat_hex2)
         on_client_tick()
         let (dedup_n2, dedup_ok2): (u32, bool) = jhk_inspect_catalog_dedup_ok()
-        assert dedup_ok2 && dedup_n2 == 1790u32
+        assert dedup_ok2 && dedup_n2 == 1802u32
         assert jhk_inspect_entry_info("minecraft:reloaded_gem") is .Some(_)
 
         // 7. Zero-alloc steady-state idle probe + hidden on_hud_2d emits 0 draws and 0 reloads.
@@ -552,7 +552,7 @@ test "jei_v2_live_ipc_transfer_flash_ghost_close_cheat_icons_and_bookmarks" {
         reset_jei_live_state()
             marrow.Save.cfg_set(JEI_CFG_VCAT_HEX, vcat_hex)
             on_init()
-            assert jhk_inspect_hw_counts().catalog_count == 1789u32
+            assert jhk_inspect_hw_counts().catalog_count == 1801u32
             marrow.sim_set_camera_pose(sim, marrow.CameraPose {
                 x: 0.0f64, y: 64.0f64, z: 0.0f64,
                 yaw: 0.0f32, pitch: 0.0f32, partial_tick: 0.0f32,
@@ -2355,12 +2355,12 @@ test "recipes and tags from the game, the mod bundle and the server all load, an
         on_client_tick()
         assert jei_hot_box_snapshot().asset_loads == loads_bad
 
-        // Late-published valid vanilla MRC2 + MTAG + S2C MRC2 all coexist with synthetic (1,320) + .clot.
+        // Late-published valid vanilla MRC2 + MTAG + S2C MRC2 all coexist with synthetic (1,530) + .clot.
         marrow.Save.cfg_set(JEI_CFG_VANILLA_MRC2_HEX, van_mrc2_hex)
         marrow.Save.cfg_set(JEI_CFG_VANILLA_MTAG_HEX, van_mtag_hex)
         assert marrow.Save.save_blob(JEI_SAVE_KEY_MRCP_CACHE, s2c_mrc2.view_of())
         on_client_tick()
-        assert jhk_inspect_hw_counts().recipe_count == 1323u32
+        assert jhk_inspect_hw_counts().recipe_count == 1533u32
         assert jhk_inspect_has_recipe_id(9001u32)
         assert jhk_inspect_has_recipe_id(9002u32)
         assert jhk_inspect_has_recipe_id(9003u32)
@@ -2374,7 +2374,7 @@ test "recipes and tags from the game, the mod bundle and the server all load, an
         marrow.sim_push_packet(sim, marrow.channel_hash(JEI_SYNC_CHANNEL), 0u32, van_mrc2.view_of())
         on_net_s2c()
         on_hud_2d()
-        assert jhk_inspect_hw_counts().recipe_count == 1322u32
+        assert jhk_inspect_hw_counts().recipe_count == 1532u32
     }
 }
 

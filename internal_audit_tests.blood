@@ -480,10 +480,10 @@ test "an inventory save name over 128 bytes is cut between characters and still 
 }
 
 // ---------------------------------------------------------------------------
-// 6. recipe_categories.blood & vanilla_makers.blood: 58 unique, 1320 deterministic
+// 6. recipe_categories.blood & vanilla_makers.blood: 58 unique, 1530 deterministic
 // ---------------------------------------------------------------------------
 
-test "jia_categories_58_unique_and_vanilla_1320_deterministic" {
+test "jia_categories_58_unique_and_vanilla_1530_deterministic" {
     let reg: RecipeCategoryRegistry = RecipeCategoryRegistry.new_extended()
     assert RecipeCategoryRegistry.len(reg) == 58u64
     let n: u64 = reg.specs.len()
@@ -509,8 +509,8 @@ test "jia_categories_58_unique_and_vanilla_1320_deterministic" {
 
     let r1: Vec<JeiSyntheticRecipe> = make_all_vanilla_recipes()
     let r2: Vec<JeiSyntheticRecipe> = make_all_vanilla_recipes()
-    assert r1.len() == 1320u64
-    assert r2.len() == 1320u64
+    assert r1.len() == 1530u64
+    assert r2.len() == 1530u64
     let k: u64 = 0u64
     while k < r1.len() {
         assert r1[k].id == r2[k].id

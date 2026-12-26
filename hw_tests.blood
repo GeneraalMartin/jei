@@ -2,7 +2,7 @@ namespace jei
 
 // Integration tests for live JEI SDK v2 hook wiring under `marrow.SimHost`:
 // (a) `on_init` populates > 100 real catalog entries, all 58 extended categories, and all
-//     1,320 deterministic vanilla synthetic recipes (plus `Data.canonical_hash` entries
+//     1,530 deterministic vanilla synthetic recipes (plus `Data.canonical_hash` entries
 //     and non-wiping catalog reload when `marrow:jei/mcnt` is absent).
 // (b) `on_hud_2d` does not draw over the bare 3D HUD when `screen_open == false` (unless
 //     `jei.always_show == "1"`), and renders the full `gui_sdk` overlay when `screen_open == true`
@@ -125,11 +125,11 @@ test "jei_hw_init_populates_vanilla_and_datav2_without_wiping" {
         assert counts.category_count == JEI_TOTAL_CATEGORY_COUNT.to_u32()
         assert counts.category_count == 58u32
         assert counts.recipe_count == JEI_VANILLA_ALL_COUNT.to_u32()
-        assert counts.recipe_count == 1320u32
+        assert counts.recipe_count == 1530u32
 
         let snap: JeiLiveSnapshot = jei_load_live_snapshot()
         assert snap.loaded_catalog_count == counts.catalog_count
-        assert snap.loaded_recipe_count == 1320u32
+        assert snap.loaded_recipe_count == 1530u32
 
         // Trigger S2C MRC2 reload without `marrow:jei/mcnt`: catalog is preserved (never wiped to 0/0).
         let rb: craft.MrcpBuilder = craft.MrcpBuilder.new()
@@ -143,7 +143,7 @@ test "jei_hw_init_populates_vanilla_and_datav2_without_wiping" {
 
         let after: JhkHwCounts = jhk_inspect_hw_counts()
         assert after.catalog_count >= counts.catalog_count
-        assert after.recipe_count == 1321u32
+        assert after.recipe_count == 1531u32
         on_shutdown()
     }
 }

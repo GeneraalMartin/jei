@@ -1100,7 +1100,7 @@ test "jei_sdk_v2_zero_arg_hooks_lifecycle_under_simhost_v2" {
     provide { marrow.SimHost(sim) } {
         reset_jei_live_state()
 
-        // 1. on_init reads MCNT from marrow.Assets and loads the 1,320 vanilla synthetic recipes.
+        // 1. on_init reads MCNT from marrow.Assets and loads the 1,530 vanilla synthetic recipes.
         on_init()
         let s0: JeiLiveSnapshot = jei_load_live_snapshot()
         assert s0.visible
