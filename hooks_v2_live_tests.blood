@@ -5017,6 +5017,45 @@ test "jei_v2_potion_subtype_key_matches_makers_and_is_zero_alloc" {
 }
 
 
+test "jei_v2_max_rows_and_columns_size_the_item_list" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = jvl_t_make_sim()
+    defer marrow.sim_close(move sim)
+    let vcat_hex: str = prim.encode_hex_bytes(jvl_t_build_vcat_1400(false).view_of())
+    marrow.sim_set_camera_pose(sim, marrow.CameraPose {
+        x: 0.5f64, y: 64.0f64, z: 0.5f64,
+        yaw: 0.0f32, pitch: 0.0f32, partial_tick: 0.0f32,
+        dim: 0i32, pad: 0u64,
+    })
+    provide { marrow.SimHost(sim) } {
+        // (rows, columns) and the panel size they give. The first is the default, which fills the screen height.
+        let rows: [str; 4] = ["", "6", "1", "32"]
+        let cols: [str; 4] = ["", "5", "4", "9"]
+        let want_w: [f32; 4] = [220.0f32, 112.0f32, 94.0f32, 184.0f32]
+        let want_h: [f32; 4] = [468.0f32, 166.0f32, 76.0f32, 468.0f32]
+        let i: u64 = 0u64
+        while i < 4u64 {
+            reset_jei_live_state()
+            marrow.Save.cfg_set(JEI_CFG_VCAT_HEX, vcat_hex)
+            marrow.Save.cfg_set("jei.max_rows", rows[i])
+            marrow.Save.cfg_set("jei.max_cols", cols[i])
+            std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
+                s.viewport_w = 1147i32
+                s.viewport_h = 480i32
+                let _ = s.config.insert("ui.mc_container_screen", "1")
+            })
+            marrow.sim_set_gui_screen(sim, true, 0u32)
+            on_init()
+            on_client_tick()
+            jvl_t_clear_frame_all(sim)
+            on_hud_2d()
+            let .Some(r) = jvl_t_find_excl_by_id(sim, "jei.overlay.excl") else { assert false; return }
+            assert r.w == want_w[i] && r.h == want_h[i] && r.x + r.w == 1141.0f32
+            on_shutdown()
+            i += 1u64
+        }
+    }
+}
+
 test "jei_v2_config_screen_options_survive_a_restart" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = jvl_t_make_sim()
     defer marrow.sim_close(move sim)
@@ -5038,6 +5077,8 @@ test "jei_v2_config_screen_options_survive_a_restart" {
         first.config.lookup_history_side = .Right
         first.config.search_advanced_tooltips = true
         first.config.utility_visible = true
+        first.config.max_rows = 5i32
+        first.config.max_cols = 6i32
         let _: bool = jhk_apply_config_to_state(mut first)
 
         let next: JhkLiveBox = jhk_fresh_box(2u64)
