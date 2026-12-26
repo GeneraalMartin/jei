@@ -5591,14 +5591,14 @@ test "jei_v2_search_modes_survive_a_restart" {
 
 test "jei_v2_overlay_size_bounds_and_nan_guards" {
     let base: layout.Rect = layout.rect(10.0f32, 6.0f32, 220.0f32, 468.0f32)
-    assert jsdk_limit_overlay_rows(base, 0u32).h == 468.0f32
-    assert jsdk_limit_overlay_rows(base, 1u32).h == 76.0f32
-    assert jsdk_limit_overlay_rows(base, 6u32).h == 166.0f32
-    assert jsdk_limit_overlay_rows(base, 100u32).h == 468.0f32
-    assert jsdk_limit_overlay_rows(base, std.u32.MAX).h == 468.0f32
-    assert jsdk_limit_overlay_rows(layout.rect(0.0f32, 0.0f32, 100.0f32, 0.0f32), 2u32).h == 0.0f32
-    assert jsdk_limit_overlay_rows(layout.rect(0.0f32, 0.0f32, 100.0f32, -10.0f32), 2u32).h == -10.0f32
-    let nan_r: layout.Rect = jsdk_limit_overlay_rows(layout.rect(0.0f32, 0.0f32, 100.0f32, std.f32.NAN), 2u32)
+    assert jsdk_limit_overlay_rows(base, 0u32, true).h == 468.0f32
+    assert jsdk_limit_overlay_rows(base, 1u32, true).h == 76.0f32
+    assert jsdk_limit_overlay_rows(base, 6u32, true).h == 166.0f32
+    assert jsdk_limit_overlay_rows(base, 100u32, true).h == 468.0f32
+    assert jsdk_limit_overlay_rows(base, std.u32.MAX, true).h == 468.0f32
+    assert jsdk_limit_overlay_rows(layout.rect(0.0f32, 0.0f32, 100.0f32, 0.0f32), 2u32, true).h == 0.0f32
+    assert jsdk_limit_overlay_rows(layout.rect(0.0f32, 0.0f32, 100.0f32, -10.0f32), 2u32, true).h == -10.0f32
+    let nan_r: layout.Rect = jsdk_limit_overlay_rows(layout.rect(0.0f32, 0.0f32, 100.0f32, std.f32.NAN), 2u32, true)
     assert !std.f32.is_finite(nan_r.h)
 
     let cfg: JeiConfig = JeiConfig.defaults()
@@ -5636,6 +5636,127 @@ test "jei_v2_overlay_size_bounds_and_nan_guards" {
     cfg.max_rows = 100i32
     assert jhk_overlay_max_rows(cfg) == 0u32
     assert jhk_config_option_get(cfg, 9u64) == JEI_CONFIG_MAX_ROWS_UNLIMITED.to_u32()
+}
+
+priv fn jvl_t_list_layout(opts: JeiListOptions, max_rows: u32, total: u64) -> JsdkOverlayLayout {
+    // Free space beside this panel: x 420..794, y 6..474.
+    let excl: layout.ExclusionSet = layout.ExclusionSet.new()
+    let _: bool = layout.ExclusionSet.push(mut excl, layout.rect(238.0f32, 157.0f32, 176.0f32, 166.0f32))
+    jsdk_overlay_layout(800.0f32, 480.0f32, 220.0f32, 6.0f32, max_rows, opts, excl, total)
+}
+
+priv fn jvl_t_same_layout(a: JsdkOverlayLayout, b: JsdkOverlayLayout) -> bool {
+    jhk_rect_eq(a.panel, b.panel) && a.header == b.header && a.scrollbar == b.scrollbar && a.cols == b.cols
+        && a.rows == b.rows && a.pages == b.pages && a.page_items == b.page_items
+}
+
+test "jei_v2_list_layout_follows_the_options" {
+    // The defaults put the list where it always was.
+    let o: JeiListOptions = JeiListOptions.defaults()
+    let base: JsdkOverlayLayout = jvl_t_list_layout(o, 0u32, 1000u64)
+    assert jhk_rect_eq(base.panel, marrow.rect(574.0f32, 6.0f32, 220.0f32, 468.0f32))
+    assert base.header && !base.scrollbar && base.cols == 11u32 && base.rows == 22u32
+    assert base.pages == 5u32 && base.page_items == 242u32
+    assert jsdk_overlay_window(base, 9u32, 1000u64) == (4u32, 968u64, 1000u64)
+    assert jsdk_overlay_window(base, 0u32, 1000u64) == (0u32, 0u64, 242u64)
+
+    // Without buttons there is room for one more row. Auto Hide only does that when all items fit.
+    o.nav_visibility = .Disabled
+    let bare: JsdkOverlayLayout = jvl_t_list_layout(o, 0u32, 1000u64)
+    assert !bare.header && bare.rows == 24u32 && bare.pages == 4u32
+    o.nav_visibility = .AutoHide
+    assert jvl_t_same_layout(jvl_t_list_layout(o, 0u32, 1000u64), base)
+    assert !jvl_t_list_layout(o, 0u32, 264u64).header && jvl_t_list_layout(o, 0u32, 265u64).header
+    assert !jvl_t_list_layout(o, 0u32, 0u64).header
+
+    // Scrolling moves by rows, and the scrollbar does not cost a column when there is room.
+    o.nav_mode = .Scrolling
+    o.nav_visibility = .Enabled
+    let sc: JsdkOverlayLayout = jvl_t_list_layout(o, 0u32, 1000u64)
+    assert !sc.header && sc.scrollbar && sc.panel.w == 232.0f32 && sc.cols == 11u32 && sc.rows == 24u32
+    assert sc.pages == 68u32 && sc.page_items == 11u32
+    assert jsdk_overlay_window(sc, 1u32, 1000u64) == (1u32, 11u64, 275u64)
+    assert jsdk_overlay_window(sc, 500u32, 1000u64) == (67u32, 737u64, 1000u64)
+    assert jvl_t_list_layout(o, 0u32, 5u64).pages == 1u32 && jvl_t_list_layout(o, 0u32, 0u64).pages == 0u32
+    o.nav_visibility = .Disabled
+    assert !jvl_t_list_layout(o, 0u32, 1000u64).scrollbar
+    assert jvl_t_list_layout(o, 0u32, 1000u64).pages == 68u32
+
+    // Shrink To Fit only shortens a list that fits on one page.
+    o = JeiListOptions.defaults()
+    o.shrink_to_fit = true
+    assert jvl_t_same_layout(jvl_t_list_layout(o, 0u32, 1000u64), base)
+    assert jvl_t_list_layout(o, 0u32, 12u64).panel.h == 94.0f32 && jvl_t_list_layout(o, 0u32, 12u64).rows == 2u32
+    assert jvl_t_list_layout(o, 0u32, 0u64).panel.h == 76.0f32
+    o.nav_visibility = .AutoHide
+    assert jvl_t_list_layout(o, 0u32, 1u64).panel.h == 54.0f32
+
+    // A list of 6 rows against each side of the free space.
+    o = JeiListOptions.defaults()
+    let xs: [f32; 3] = [420.0f32, 497.0f32, 574.0f32]
+    let ys: [f32; 3] = [6.0f32, 157.0f32, 308.0f32]
+    let i: u32 = 0u32
+    while i < 9u32 {
+        o.alignment = GridAlignment.from_u32(i)
+        let r: marrow.Rect = jvl_t_list_layout(o, 6u32, 1000u64).panel
+        assert jhk_rect_eq(r, marrow.rect(xs[(i % 3u32).to_u64()], ys[(i / 3u32).to_u64()], 220.0f32, 166.0f32))
+        i += 1u32
+    }
+
+    // Without a panel in the middle the list stays on the right half. No room gives no list.
+    o.alignment = .TopLeft
+    let none: layout.ExclusionSet = layout.ExclusionSet.new()
+    assert jsdk_overlay_layout(800.0f32, 480.0f32, 220.0f32, 6.0f32, 6u32, o, none, 9u64).panel.x == 400.0f32
+    assert jsdk_overlay_layout(40.0f32, 480.0f32, 220.0f32, 6.0f32, 0u32, o, none, 9u64).panel.w == 0.0f32
+    assert jsdk_overlay_layout(std.f32.NAN, 480.0f32, 220.0f32, 6.0f32, 0u32, o, none, 9u64).pages == 0u32
+}
+
+test "jei_v2_list_options_are_saved_and_the_page_keys_scroll" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = jvl_t_make_sim()
+    defer marrow.sim_close(move sim)
+    provide { marrow.SimHost(sim) } {
+        let first: JhkLiveBox = jhk_fresh_box(1u64)
+        jhk_load_config_cfg(mut first)
+        assert first.state.list_options == JeiListOptions.defaults()
+        assert jhk_list_options(first.config) == JeiListOptions.defaults()
+
+        first.state.state.page = 3u32
+        first.config.nav_visibility = .AutoHide
+        first.config.alignment = .BottomLeft
+        first.config.shrink_to_fit = true
+        let _: bool = jhk_apply_config_to_state(mut first)
+        assert first.state.state.page == 3u32
+        first.config.nav_mode = .Scrolling
+        let _: bool = jhk_apply_config_to_state(mut first)
+        assert first.state.state.page == 0u32
+
+        let next: JhkLiveBox = jhk_fresh_box(2u64)
+        jhk_load_config_cfg(mut next)
+        assert next.config == first.config && next.state.list_options == first.state.list_options
+
+        // One screen of rows at a time, and it stops at both ends.
+        next.state.state.visible = true
+        next.last_overlay_total_pages = 69u32
+        next.last_overlay_rows = 23u32
+        assert jhk_step_overlay_page(mut next, true) && next.state.state.page == 23u32
+        assert jhk_step_overlay_page(mut next, true) && next.state.state.page == 46u32
+        assert jhk_step_overlay_page(mut next, true) && next.state.state.page == 68u32
+        assert !jhk_step_overlay_page(mut next, true) && next.state.state.page == 68u32
+        next.state.state.page = 5u32
+        assert jhk_step_overlay_page(mut next, false) && next.state.state.page == 0u32
+        assert !jhk_step_overlay_page(mut next, false)
+
+        // Damaged values are ignored.
+        let bad: [str; 4] = ["2", "3", "9", "on"]
+        let i: u64 = 0u64
+        while i < 4u64 {
+            marrow.Save.cfg_set(JEI_CFG_LIST_OPTIONS[i], bad[i])
+            i += 1u64
+        }
+        let b: JhkLiveBox = jhk_fresh_box(3u64)
+        jhk_load_config_cfg(mut b)
+        assert b.state.list_options == JeiListOptions.defaults()
+    }
 }
 
 test "jei_v2_max_rows_and_columns_size_the_item_list" {

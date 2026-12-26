@@ -66,6 +66,10 @@ pub const JEI_SDK_ACT_FLAG_DRAG_DROP: u16 = 1u16 << 13u16
 /// `JeiGuiSdkAction.flags` bit set when edit-mode hide targets a wildcard or mod.
 pub const JEI_SDK_ACT_FLAG_WILDCARD: u16 = 1u16 << 14u16
 priv const JSDK_ACT_FLAG_CONFIG_HOVERED: u16 = 1u16 << 15u16
+/// Width of the scrollbar of the item list.
+priv const JSDK_LIST_SCROLL_W: f32 = 12.0f32
+/// Rows that one notch of the mouse wheel scrolls.
+priv const JSDK_LIST_SCROLL_ROWS: f32 = 3.0f32
 
 /// Origin surface tag: none.
 pub const JEI_SDK_SURF_NONE: u8 = 0u8
@@ -307,6 +311,25 @@ pub struct JeiSdkHighlightSlot {
     pub matches: bool
 }
 
+/// How the item list is placed and how the player moves through it.
+@derive(Copy, Eq)
+pub struct JeiListOptions {
+    /// Pages with `<` and `>`, or rows with a scrollbar.
+    pub nav_mode: ListNavMode
+    /// When the `<` and `>` buttons or the scrollbar are drawn. Without them the mouse wheel still works.
+    pub nav_visibility: NavVisibility
+    /// Side of the free space that a list smaller than that space is placed against.
+    pub alignment: GridAlignment
+    /// When `true`, a list that fits on one page is only as high as its rows.
+    pub shrink_to_fit: bool
+}
+
+/// Returns pages with buttons that always show, at the top right, using the full height.
+@budget(max_heap_allocs: 0)
+pub fn JeiListOptions.defaults() -> JeiListOptions {
+    JeiListOptions { nav_mode: .Pagination, nav_visibility: .Enabled, alignment: .TopRight, shrink_to_fit: false }
+}
+
 /// View model passed to `render_ingredient_overlay_sdk`.
 pub struct JeiSdkOverlayView {
     /// When `false`, emits zero draw calls and zero semantic nodes.
@@ -315,7 +338,8 @@ pub struct JeiSdkOverlayView {
     pub max_width: f32
     /// Outer screen and exclusion margin in logical pixels (`< 0` defaults to `6`).
     pub margin: f32
-    /// Zero-based active page index (clamped before rendering).
+    /// Zero-based active page index, or the first visible row when `list.nav_mode` is `.Scrolling`
+    /// (clamped before rendering).
     pub page: u32
     /// Current search bar query string.
     pub search_query: str
@@ -352,6 +376,8 @@ pub struct JeiSdkOverlayView {
     pub wrap_pages: bool
     /// Maximum slot rows to show (`0` = as many as fit). Shortens the panel to match.
     pub max_rows: u32 = 0u32
+    /// Placement and navigation of the list.
+    pub list: JeiListOptions = JeiListOptions.defaults()
 }
 
 /// Returns a visible default `JeiSdkOverlayView` with `debug_guis = false`.
@@ -378,6 +404,7 @@ pub fn JeiSdkOverlayView.new() -> JeiSdkOverlayView {
         debug_guis: false,
         wrap_pages: true,
         max_rows: 0u32,
+        list: JeiListOptions.defaults(),
     }
 }
 
@@ -865,10 +892,11 @@ priv fn jsdk_to_mrect(r: JeiRectI) -> marrow.Rect {
     marrow.rect(r.x.to_f32(), r.y.to_f32(), r.w.to_f32(), r.h.to_f32())
 }
 
-/// Shortens the item list panel `r` to fit at most `max_rows` slot rows (`0` = no limit).
+/// Shortens the item list panel `r` to fit at most `max_rows` slot rows (`0` = no limit), with or
+/// without the `<` and `>` buttons above them.
 /// Preserves non-finite or non-positive heights unchanged.
 @budget(max_heap_allocs: 0)
-priv fn jsdk_limit_overlay_rows(r: layout.Rect, max_rows: u32) -> layout.Rect {
+priv fn jsdk_limit_overlay_rows(r: layout.Rect, max_rows: u32, header: bool) -> layout.Rect {
     if max_rows == 0u32 || !std.f32.is_finite(r.h) || !(r.h > 0.0f32) {
         return r
     }
@@ -877,13 +905,177 @@ priv fn jsdk_limit_overlay_rows(r: layout.Rect, max_rows: u32) -> layout.Rect {
             + JEI_GRID_NAV_HEIGHT
             + JEI_OVERLAY_INNER_PADDING
             + JEI_GRID_INNER_PADDING
-    ) * 2i32).to_f32()
+    ) * 2i32 - (if header { 0i32 } else { JEI_GRID_NAV_HEIGHT + JEI_OVERLAY_INNER_PADDING })).to_f32()
     let cap_h: f32 = max_rows.to_f32() * kit_vanilla.SLOT_SIZE + chrome_h
     if cap_h < r.h {
         layout.rect(r.x, r.y, r.w, cap_h)
     } else {
         r
     }
+}
+
+/// Place and grid of the item list. The renderer, the item window and the click area all use it.
+@derive(Copy)
+priv struct JsdkOverlayLayout {
+    /// The whole panel (empty when there is no room for it).
+    panel: marrow.Rect
+    /// `true` when the `<` and `>` buttons are drawn above the slots.
+    header: bool
+    /// `true` when the scrollbar is drawn right of the slots.
+    scrollbar: bool
+    cols: u32
+    rows: u32
+    /// Number of values for `JeiSdkOverlayView.page`: pages, or first rows when scrolling.
+    pages: u32
+    /// Number of items that one step of `page` moves on.
+    page_items: u32
+}
+
+/// Clamps `page` and returns it with the range of items that it shows out of `total`.
+@budget(max_heap_allocs: 0)
+priv fn jsdk_overlay_window(l: JsdkOverlayLayout, page: u32, total: u64) -> (u32, u64, u64) {
+    if l.pages == 0u32 {
+        return (0u32, 0u64, 0u64)
+    }
+    let cur: u32 = if page >= l.pages { l.pages - 1u32 } else { page }
+    let lo: u64 = cur.to_u64() * l.page_items.to_u64()
+    let hi: u64 = lo + l.cols.to_u64() * l.rows.to_u64()
+    (cur, lo, if hi > total { total } else { hi })
+}
+
+/// Computes the item list inside `free`, with or without its navigation. `rows_cap` limits the rows
+/// further than `max_rows` does (`0` = no limit).
+@budget(max_heap_allocs: 0)
+priv fn jsdk_overlay_layout_in(
+    free: layout.Rect,
+    max_w: f32,
+    max_rows: u32,
+    opts: JeiListOptions,
+    show_nav: bool,
+    rows_cap: u32,
+    total: u64,
+) -> JsdkOverlayLayout {
+    let scrolling: bool = opts.nav_mode == .Scrolling
+    let header: bool = show_nav && !scrolling
+    let scrollbar: bool = show_nav && scrolling
+    let bar_w: f32 = if scrollbar { JSDK_LIST_SCROLL_W } else { 0.0f32 }
+    let out: JsdkOverlayLayout = JsdkOverlayLayout {
+        panel: marrow.rect(0.0f32, 0.0f32, 0.0f32, 0.0f32),
+        header: header, scrollbar: scrollbar, cols: 0u32, rows: 0u32, pages: 0u32, page_items: 0u32,
+    }
+    let w: f32 = jsdk_min_f32(max_w + bar_w, free.w)
+    let sized: layout.Rect = jsdk_limit_overlay_rows(
+        jsdk_limit_overlay_rows(layout.rect(free.x + free.w - w, free.y, w, free.h), max_rows, header),
+        rows_cap,
+        header,
+    )
+    let spare_w: f32 = free.w - w
+    let spare_h: f32 = free.h - sized.h
+    let x: f32 = match opts.alignment {
+        .TopLeft | .CenterLeft | .BottomLeft => free.x,
+        .TopCenter | .Center | .BottomCenter => free.x + std.f32.floor(spare_w * 0.5f32),
+        _ => sized.x,
+    }
+    let y: f32 = match opts.alignment {
+        .CenterLeft | .Center | .CenterRight => free.y + std.f32.floor(spare_h * 0.5f32),
+        .BottomLeft | .BottomCenter | .BottomRight => free.y + spare_h,
+        _ => free.y,
+    }
+    let panel: marrow.Rect = jsdk_rect_from_layout(layout.rect(x, y, sized.w, sized.h))
+    if !(panel.w >= 50.0f32) || !(panel.h >= 54.0f32) {
+        return out
+    }
+    let inset: f32 = JEI_GRID_BORDER_PADDING.to_f32()
+    let well_pad: f32 = JEI_GRID_INNER_PADDING.to_f32()
+    let bar_h: f32 = JEI_GRID_NAV_HEIGHT.to_f32() + JEI_OVERLAY_INNER_PADDING.to_f32()
+    out.panel = panel
+    out.cols = jsdk_fit_count(panel.w - (inset + well_pad) * 2.0f32 - bar_w, kit_vanilla.SLOT_SIZE)
+    out.rows = jsdk_fit_count(
+        panel.h - (inset + well_pad) * 2.0f32 - bar_h * (if header { 2.0f32 } else { 1.0f32 }),
+        kit_vanilla.SLOT_SIZE,
+    )
+    let page_size: u32 = out.cols * out.rows
+    if page_size == 0u32 || total == 0u64 {
+        return out
+    }
+    if scrolling {
+        let all_rows: u32 = storage.page_count(total, out.cols)
+        out.pages = if all_rows > out.rows { all_rows - out.rows + 1u32 } else { 1u32 }
+        out.page_items = out.cols
+    } else {
+        out.pages = storage.page_count(total, page_size)
+        out.page_items = page_size
+    }
+    out
+}
+
+/// Computes where the item list goes on a `vw` x `vh` screen beside `excl`, for `total` items.
+@budget(max_heap_allocs: 0)
+priv fn jsdk_overlay_layout(
+    vw: f32,
+    vh: f32,
+    max_w: f32,
+    margin: f32,
+    max_rows: u32,
+    opts: JeiListOptions,
+    excl: layout.ExclusionSet,
+    total: u64,
+) -> JsdkOverlayLayout {
+    let free: layout.Rect = layout.carve_right_panel(layout.rect(0.0f32, 0.0f32, vw, vh), vw, margin, excl)
+    // Without a panel in the middle the free space is the whole screen. The left half stays free for
+    // the bookmarks, unless the list itself needs more than half.
+    let right: f32 = free.x + free.w
+    let bar_w: f32 = if opts.nav_mode == .Scrolling { JSDK_LIST_SCROLL_W } else { 0.0f32 }
+    let min_x: f32 = jsdk_max_f32(free.x, jsdk_min_f32(std.f32.floor(vw * 0.5f32), right - max_w - bar_w))
+    free = layout.rect(min_x, free.y, right - min_x, free.h)
+
+    let show_nav: bool = opts.nav_visibility == .Enabled
+    let l: JsdkOverlayLayout = jsdk_overlay_layout_in(free, max_w, max_rows, opts, show_nav, 0u32, total)
+    if opts.nav_visibility == .AutoHide && l.pages != 1u32 && total > 0u64 {
+        show_nav = true
+        l = jsdk_overlay_layout_in(free, max_w, max_rows, opts, true, 0u32, total)
+    }
+    if opts.shrink_to_fit && l.cols > 0u32 && l.pages <= 1u32 {
+        let need: u32 = if total == 0u64 { 1u32 } else { storage.page_count(total, l.cols) }
+        if need < l.rows {
+            l = jsdk_overlay_layout_in(free, max_w, max_rows, opts, show_nav, need, total)
+        }
+    }
+    l
+}
+
+/// Moves the scrolled item list with the wheel and, when `l.scrollbar`, with its thumb. `offset` is the
+/// position in pixels and follows `page` when something else changed that. Returns the first visible row.
+priv fn jsdk_scroll_overlay(
+    th: kit_vanilla.VanillaTheme,
+    l: JsdkOverlayLayout,
+    page: u32,
+    total: u64,
+    track: marrow.Rect,
+    mut offset: f32,
+) -> u32 needs { marrow.Ui } {
+    if l.pages == 0u32 {
+        offset = 0.0f32
+        return 0u32
+    }
+    let slot: f32 = kit_vanilla.SLOT_SIZE
+    if !std.f32.is_finite(offset) || std.f32.floor(offset / slot + 0.5f32) != page.to_f32() {
+        offset = page.to_f32() * slot
+    }
+    let content_h: f32 = storage.page_count(total, l.cols).to_f32() * slot
+    let view_h: f32 = l.rows.to_f32() * slot
+    let step: f32 = slot * JSDK_LIST_SCROLL_ROWS
+    marrow.Ui.set_scroll_offset("jei.overlay.scroll", offset)
+    offset = if l.scrollbar {
+        kit_vanilla.chunky_scrollbar(th, "jei.overlay.scroll", track, l.panel, content_h, view_h, step)
+    } else {
+        marrow.Ui.scroll_offset("jei.overlay.scroll", l.panel, content_h, view_h, step)
+    }
+    if !std.f32.is_finite(offset) || !(offset > 0.0f32) {
+        offset = 0.0f32
+    }
+    let row: u32 = std.f32.floor(offset / slot + 0.5f32).to_u32()
+    if row >= l.pages { l.pages - 1u32 } else { row }
 }
 
 priv fn jsdk_rect_from_layout(r: layout.Rect) -> marrow.Rect {
@@ -1745,6 +1937,7 @@ pub fn render_ingredient_overlay_sdk(
     let tt: JsdkPendingTooltip = jsdk_tooltip_empty()
     let blur_pending: bool = false
     let refocus_clicked: bool = false
+    let scroll_px: f32 = 0.0f32
     let act: JeiGuiSdkAction = jsdk_render_ingredient_overlay_inner(
         th,
         view,
@@ -1753,6 +1946,7 @@ pub fn render_ingredient_overlay_sdk(
         mut blur_pending,
         false,
         mut refocus_clicked,
+        mut scroll_px,
         GridBgStyle.None,
     )
     jsdk_flush_tooltip(tt)
@@ -1767,6 +1961,7 @@ priv fn jsdk_render_ingredient_overlay_inner(
     mut pending_blur_search: bool,
     search_disabled: bool,
     mut search_refocus_clicked: bool,
+    mut scroll_px: f32,
     bg_style: GridBgStyle,
 ) -> JeiGuiSdkAction needs { marrow.Ui, marrow.Input } {
     let act: JeiGuiSdkAction = JeiGuiSdkAction.none()
@@ -1780,12 +1975,10 @@ priv fn jsdk_render_ingredient_overlay_inner(
     let max_w: f32 = jsdk_pos_or(view.max_width, 176.0f32)
     let margin: f32 = jsdk_nonneg_or(view.margin, 6.0f32)
     let excl: layout.ExclusionSet = jsdk_collect_exclusions(view.extra_exclusions.view_of())
-    let carved: layout.Rect = jsdk_limit_overlay_rows(
-        layout.carve_right_panel(layout.rect(0.0f32, 0.0f32, vw, vh), max_w, margin, excl),
-        view.max_rows,
-    )
-    let panel: marrow.Rect = jsdk_rect_from_layout(carved)
-    if panel.w < 50.0f32 || panel.h < 54.0f32 {
+    let total: u64 = if view.total_items > 0u64 { view.total_items } else { view.items.len() }
+    let l: JsdkOverlayLayout = jsdk_overlay_layout(vw, vh, max_w, margin, view.max_rows, view.list, excl, total)
+    let panel: marrow.Rect = l.panel
+    if !(panel.w > 0.0f32) {
         return act
     }
     jsdk_draw_exclusion_shadows(excl, view.debug_guis)
@@ -1799,22 +1992,15 @@ priv fn jsdk_render_ingredient_overlay_inner(
     let iw: f32 = jsdk_max_f32(panel.w - inset * 2.0f32, 0.0f32)
     let ih: f32 = jsdk_max_f32(panel.h - inset * 2.0f32, 0.0f32)
     let search_y: f32 = iy + ih - bar_h
-    let grid_y: f32 = iy + bar_h + gap
+    let grid_y: f32 = if l.header { iy + bar_h + gap } else { iy }
     let grid_h: f32 = jsdk_max_f32(search_y - gap - grid_y, 0.0f32)
-    let grid_r: marrow.Rect = marrow.rect(ix, grid_y, iw, grid_h)
+    let grid_w: f32 = if l.scrollbar { iw - JSDK_LIST_SCROLL_W } else { iw }
+    let grid_r: marrow.Rect = marrow.rect(ix, grid_y, jsdk_max_f32(grid_w, 0.0f32), grid_h)
     let well_pad: f32 = JEI_GRID_INNER_PADDING.to_f32()
-    let cols: u32 = jsdk_fit_count(grid_r.w - well_pad * 2.0f32, kit_vanilla.SLOT_SIZE)
-    let rows: u32 = jsdk_fit_count(grid_r.h - well_pad * 2.0f32, kit_vanilla.SLOT_SIZE)
-    let page_size: u32 = cols * rows
-    let total: u64 = if view.total_items > 0u64 { view.total_items } else { view.items.len() }
-    let total_pages: u32 = storage.page_count(total, page_size)
-    let cur_page: u32 = if total_pages == 0u32 {
-        0u32
-    } else if view.page >= total_pages {
-        total_pages - 1u32
-    } else {
-        view.page
-    }
+    let cols: u32 = l.cols
+    let page_size: u32 = l.cols * l.rows
+    let total_pages: u32 = l.pages
+    let (cur_page, lo, hi): (u32, u64, u64) = jsdk_overlay_window(l, view.page, total)
     let shown_pages: u32 = if total_pages == 0u32 { 1u32 } else { total_pages }
     act.page_size = if page_size > 0xFFFFu32 { 0xFFFFu16 } else { page_size.to_u16() }
     act.total_pages = if shown_pages > 0xFFFFu32 { 0xFFFFu16 } else { shown_pages.to_u16() }
@@ -1824,48 +2010,51 @@ priv fn jsdk_render_ingredient_overlay_inner(
     let shift: bool = (mods & marrow.MOD_SHIFT) != 0u8
     let ctrl: bool = (mods & marrow.MOD_CTRL) != 0u8
 
-    // Header: < page/total >
-    let nav_w: f32 = jsdk_min_f32(bar_h, std.f32.floor(iw * 0.5f32))
-    let can_prev: bool = total_pages > 1u32 && (cur_page > 0u32 || view.wrap_pages)
-    let can_next: bool = total_pages > 1u32 && (cur_page + 1u32 < total_pages || view.wrap_pages)
-    let prev_i: marrow.Interaction = jsdk_draw_icon_btn(
-        th, "jei.overlay.prev", "<", .Some(.IconArrowPreviousV2), can_prev, 0u32,
-        marrow.rect(ix, iy, nav_w, bar_h),
-    )
-    let next_i: marrow.Interaction = jsdk_draw_icon_btn(
-        th, "jei.overlay.next", ">", .Some(.IconArrowNextV2), can_next, 0u32,
-        marrow.rect(ix + iw - nav_w, iy, nav_w, bar_h),
-    )
     let dark: bool = jsdk_is_dark(th)
-    let has_panel_bg: bool = bg_style == .Background
-    let page_col: u32 = if !has_panel_bg { JSDK_WHITE } else if dark { JSDK_TEXT_DARK } else { JSDK_TEXT_LIGHT }
-    let page_shadow: bool = !has_panel_bg || dark
-    let page_txt: str = "${cur_page + 1u32}/${shown_pages}"
-    let mid_w: f32 = jsdk_max_f32(iw - nav_w * 2.0f32, 0.0f32)
-    let ptw: f32 = jsdk_measure(page_txt)
-    jsdk_draw_text(
-        "jei.overlay.page",
-        page_txt,
-        ix + nav_w + std.f32.floor((mid_w - ptw) * 0.5f32),
-        iy + std.f32.floor((bar_h - 8.0f32) * 0.5f32),
-        page_col,
-        page_shadow,
-    )
-    if prev_i.clicked && can_prev {
-        let (ok, np): (bool, u32) = jsdk_step_page(cur_page, total_pages, false, view.wrap_pages)
-        if ok {
-            act.kind = .OverlayPage
-            act.index = np
-            act.flags = mflags | JEI_SDK_ACT_FLAG_PREV
-            act.surface = JEI_SDK_SURF_OVERLAY
-        }
-    } else if next_i.clicked && can_next {
-        let (ok, np): (bool, u32) = jsdk_step_page(cur_page, total_pages, true, view.wrap_pages)
-        if ok {
-            act.kind = .OverlayPage
-            act.index = np
-            act.flags = mflags | JEI_SDK_ACT_FLAG_NEXT
-            act.surface = JEI_SDK_SURF_OVERLAY
+
+    // Header: < page/total >
+    if l.header {
+        let nav_w: f32 = jsdk_min_f32(bar_h, std.f32.floor(iw * 0.5f32))
+        let can_prev: bool = total_pages > 1u32 && (cur_page > 0u32 || view.wrap_pages)
+        let can_next: bool = total_pages > 1u32 && (cur_page + 1u32 < total_pages || view.wrap_pages)
+        let prev_i: marrow.Interaction = jsdk_draw_icon_btn(
+            th, "jei.overlay.prev", "<", .Some(.IconArrowPreviousV2), can_prev, 0u32,
+            marrow.rect(ix, iy, nav_w, bar_h),
+        )
+        let next_i: marrow.Interaction = jsdk_draw_icon_btn(
+            th, "jei.overlay.next", ">", .Some(.IconArrowNextV2), can_next, 0u32,
+            marrow.rect(ix + iw - nav_w, iy, nav_w, bar_h),
+        )
+        let has_panel_bg: bool = bg_style == .Background
+        let page_col: u32 = if !has_panel_bg { JSDK_WHITE } else if dark { JSDK_TEXT_DARK } else { JSDK_TEXT_LIGHT }
+        let page_shadow: bool = !has_panel_bg || dark
+        let page_txt: str = "${cur_page + 1u32}/${shown_pages}"
+        let mid_w: f32 = jsdk_max_f32(iw - nav_w * 2.0f32, 0.0f32)
+        let ptw: f32 = jsdk_measure(page_txt)
+        jsdk_draw_text(
+            "jei.overlay.page",
+            page_txt,
+            ix + nav_w + std.f32.floor((mid_w - ptw) * 0.5f32),
+            iy + std.f32.floor((bar_h - 8.0f32) * 0.5f32),
+            page_col,
+            page_shadow,
+        )
+        if prev_i.clicked && can_prev {
+            let (ok, np): (bool, u32) = jsdk_step_page(cur_page, total_pages, false, view.wrap_pages)
+            if ok {
+                act.kind = .OverlayPage
+                act.index = np
+                act.flags = mflags | JEI_SDK_ACT_FLAG_PREV
+                act.surface = JEI_SDK_SURF_OVERLAY
+            }
+        } else if next_i.clicked && can_next {
+            let (ok, np): (bool, u32) = jsdk_step_page(cur_page, total_pages, true, view.wrap_pages)
+            if ok {
+                act.kind = .OverlayPage
+                act.index = np
+                act.flags = mflags | JEI_SDK_ACT_FLAG_NEXT
+                act.surface = JEI_SDK_SURF_OVERLAY
+            }
         }
     }
 
@@ -1873,7 +2062,6 @@ priv fn jsdk_render_ingredient_overlay_inner(
     let gx0: f32 = grid_r.x + well_pad + std.f32.floor((grid_r.w - well_pad * 2.0f32 - cols.to_f32() * kit_vanilla.SLOT_SIZE) * 0.5f32)
     let gy0: f32 = grid_r.y + well_pad
     if page_size > 0u32 && total > 0u64 {
-        let (lo, hi): (u64, u64) = storage.paginate_range(total, cur_page, page_size)
         let gi: u64 = lo
         while gi < hi {
             let rel: u32 = (gi - lo).to_u32()
@@ -1972,8 +2160,17 @@ priv fn jsdk_render_ingredient_overlay_inner(
         }
     }
 
-    // Mouse-wheel paging over header or grid
-    if act.kind == .None && total_pages > 1u32 && marrow.Ui.hit_test(panel) {
+    // Scrolling by rows, or mouse-wheel paging over header or grid
+    if view.list.nav_mode == .Scrolling {
+        let track: marrow.Rect = marrow.rect(ix + grid_r.w, grid_y, JSDK_LIST_SCROLL_W, grid_h)
+        let first: u32 = jsdk_scroll_overlay(th, l, cur_page, total, track, mut scroll_px)
+        if act.kind == .None && first != cur_page {
+            act.kind = .OverlayPage
+            act.index = first
+            act.flags = mflags | (if first > cur_page { JEI_SDK_ACT_FLAG_NEXT } else { JEI_SDK_ACT_FLAG_PREV })
+            act.surface = JEI_SDK_SURF_OVERLAY
+        }
+    } else if act.kind == .None && total_pages > 1u32 && marrow.Ui.hit_test(panel) {
         let scroll: f32 = marrow.Input.scroll_delta()
         if std.f32.is_finite(scroll) && scroll != 0.0f32 {
             let forward: bool = scroll < 0.0f32
@@ -3775,6 +3972,7 @@ pub fn render_jei_hud_sdk(
 ) -> JeiGuiSdkAction needs { marrow.Ui, marrow.Input } {
     let blur_pending: bool = false
     let refocus_clicked: bool = false
+    let scroll_px: f32 = 0.0f32
     jsdk_render_hud_inner(
         th,
         overlay,
@@ -3785,6 +3983,7 @@ pub fn render_jei_hud_sdk(
         mut blur_pending,
         false,
         mut refocus_clicked,
+        mut scroll_px,
         GridBgStyle.None,
     )
 }
@@ -3799,6 +3998,7 @@ priv fn jsdk_render_hud_inner(
     mut pending_blur_search: bool,
     search_disabled: bool,
     mut search_refocus_clicked: bool,
+    mut scroll_px: f32,
     bg_style: GridBgStyle,
 ) -> JeiGuiSdkAction needs { marrow.Ui, marrow.Input } {
     let bm_tt: JsdkPendingTooltip = jsdk_tooltip_empty()
@@ -3815,6 +4015,7 @@ priv fn jsdk_render_hud_inner(
         mut pending_blur_search,
         search_disabled,
         mut search_refocus_clicked,
+        mut scroll_px,
         bg_style,
     )
     marrow.Ui.pop_layer()
