@@ -5292,6 +5292,120 @@ test "jei_v2_potion_subtype_key_matches_makers_and_is_zero_alloc" {
 }
 
 
+priv fn jvl_t_sort_state() -> JeiRuntimeState {
+    let st: JeiRuntimeState = JeiRuntimeState.new()
+    // In creative menu order: helmet, apple, sword, then the mod.
+    let ids: [str; 4] = ["minecraft:iron_helmet", "minecraft:apple", "minecraft:diamond_sword", "aaa:zinc"]
+    let names: [str; 4] = ["Iron Helmet", "Apple", "Diamond Sword", "Zinc"]
+    let mods: [str; 4] = ["minecraft", "minecraft", "minecraft", "aaa"]
+    let durability: [u32; 4] = [165u32, 0u32, 1561u32, 0u32]
+    let none: [str; 0] = []
+    let i: u64 = 0u64
+    while i < 4u64 {
+        let _: u32 = JeiCatalog.add_uid_with_meta(
+            mut st.catalog, IngredientUid.item(content.id_hash_full(ids[i]), component.META_ID_EMPTY),
+            names[i], mods[i], "", none, false,
+            CatalogMeta {
+                resource_id: ids[i].clone(), mod_name: mods[i].clone(), creative_tab: "", color: "", max_stack: 64u8,
+                armor: jvs_vanilla_armor(ids[i]), durability: durability[i], creative_order: CREATIVE_ORDER_UNSET,
+            },
+        )
+        i += 1u64
+    }
+    jei_rebuild_catalog(mut st)
+    st
+}
+
+priv fn jvl_t_sort_first(first: IngredientSortStage) -> [IngredientSortStage; 7] {
+    let cfg: JeiConfig = JeiConfig.defaults()
+    let at: u64 = 0u64
+    while cfg.sort_stages[at] != first {
+        at += 1u64
+    }
+    while at > 0u64 {
+        let _: bool = JeiConfig.move_sort_stage(mut cfg, at, true)
+        at -= 1u64
+    }
+    cfg.sort_stages
+}
+
+test "jei_v2_sort_order_sorts_the_item_list" {
+    let st: JeiRuntimeState = jvl_t_sort_state()
+    let start: [u32; 4] = [0u32, 1u32, 2u32, 3u32]
+    let by_name: [u32; 4] = [1u32, 2u32, 0u32, 3u32]
+    let by_armor: [u32; 4] = [0u32, 1u32, 2u32, 3u32]
+    let by_durability: [u32; 4] = [2u32, 0u32, 1u32, 3u32]
+    assert st.state.filtered.view_of() == start && st.sort_order.len() == 0u64
+    assert !set_sort_stages(mut st, JEI_DEFAULT_SORT_STAGES)
+
+    st.state.page = 2u32
+    assert set_sort_stages(mut st, jvl_t_sort_first(.Alphabetical))
+    assert st.state.filtered.view_of() == by_name && st.state.page == 0u32
+    assert st.visible_rows.len() == 4u64 && st.visible_rows[0u64].entry_index == 1u32
+
+    // A search keeps the order, and so does a reload of the catalog.
+    set_search_query(mut st, "minecraft:")
+    assert st.state.filtered.view_of() == by_name[0u64..3u64]
+    set_search_query(mut st, "")
+    jei_rebuild_catalog(mut st)
+    assert st.state.filtered.view_of() == by_name
+
+    // An order that does not fit the catalog any more is not used.
+    let none: [str; 0] = []
+    let _: u32 = JeiCatalog.add(mut st.catalog, 77u64, "Aaa", "minecraft", "", none)
+    refresh_visible_rows(mut st)
+    assert st.state.filtered.len() == 5u64 && st.state.filtered[0u64] == 0u32
+    jei_rebuild_catalog(mut st)
+    assert st.state.filtered[0u64] == 4u32
+
+    let two: JeiRuntimeState = jvl_t_sort_state()
+    assert set_sort_stages(mut two, jvl_t_sort_first(.MaxDurability)) && two.state.filtered.view_of() == by_durability
+    assert set_sort_stages(mut two, jvl_t_sort_first(.Armor)) && two.state.filtered.view_of() == by_armor
+    assert set_sort_stages(mut two, JEI_DEFAULT_SORT_STAGES)
+    assert two.state.filtered.view_of() == start && two.sort_order.len() == 0u64
+}
+
+test "jei_v2_vanilla_armor_points" {
+    assert jvs_vanilla_armor("minecraft:diamond_chestplate") == 8u16
+    assert jvs_vanilla_armor("minecraft:copper_leggings") == 3u16
+    assert jvs_vanilla_armor("minecraft:turtle_helmet") == 2u16
+    assert jvs_vanilla_armor("minecraft:iron_horse_armor") == 0u16
+    assert jvs_vanilla_armor("other:iron_helmet") == 0u16
+    assert jvs_vanilla_armor("") == 0u16
+}
+
+test "jei_v2_sort_order_survives_a_restart" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer marrow.sim_close(move sim)
+    provide { marrow.SimHost(sim) } {
+        let first: JhkLiveBox = jhk_fresh_box(1u64)
+        first.state = jvl_t_sort_state()
+        first.config.sort_stages = jvl_t_sort_first(.Alphabetical)
+        let _: bool = jhk_apply_config_to_state(mut first)
+        assert first.state.state.filtered[0u64] == 1u32
+        assert marrow.Save.cfg_get(JEI_CFG_SORT_STAGES, "") == "2013456"
+
+        let next: JhkLiveBox = jhk_fresh_box(2u64)
+        next.state = jvl_t_sort_state()
+        next.rows_dirty = false
+        jhk_load_config_cfg(mut next)
+        assert next.config.sort_stages == first.config.sort_stages && next.rows_dirty
+        refresh_visible_rows(mut next.state)
+        assert next.state.state.filtered[0u64] == 1u32
+
+        // Damaged values are ignored: too short, too long, a stage twice, an unknown stage.
+        let bad: [str; 6] = ["", "201345", "20134560", "2213456", "2013457", "2,1,3,4"]
+        let i: u64 = 0u64
+        while i < 6u64 {
+            marrow.Save.cfg_set(JEI_CFG_SORT_STAGES, bad[i])
+            let b: JhkLiveBox = jhk_fresh_box(3u64)
+            jhk_load_config_cfg(mut b)
+            assert b.config.sort_stages == JEI_DEFAULT_SORT_STAGES
+            i += 1u64
+        }
+    }
+}
+
 test "jei_v2_config_screen_options_survive_a_restart" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = jvl_t_make_sim()
     defer marrow.sim_close(move sim)

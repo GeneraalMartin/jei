@@ -1582,6 +1582,33 @@ pub enum IngredientSortStage {
     MaxDurability,
 }
 
+/// Converts `0..=6` into `IngredientSortStage`. Returns `.None` for any other value.
+pub fn IngredientSortStage.from_u32(v: u32) -> Option<IngredientSortStage> {
+    match v {
+        0u32 => .Some(.ModName),
+        1u32 => .Some(.IngredientType),
+        2u32 => .Some(.Alphabetical),
+        3u32 => .Some(.CreativeMenu),
+        4u32 => .Some(.Tag),
+        5u32 => .Some(.Armor),
+        6u32 => .Some(.MaxDurability),
+        _ => .None,
+    }
+}
+
+/// Converts `stage` into `0..=6`.
+pub fn IngredientSortStage.to_u32(stage: IngredientSortStage) -> u32 {
+    match stage {
+        .ModName => 0u32,
+        .IngredientType => 1u32,
+        .Alphabetical => 2u32,
+        .CreativeMenu => 3u32,
+        .Tag => 4u32,
+        .Armor => 5u32,
+        .MaxDurability => 6u32,
+    }
+}
+
 /// Configurable multi-stage comparator that orders `JeiCatalog` entry indices deterministically.
 pub struct IngredientSorter {
     /// Ordered sort stages evaluated sequentially until two entries differ.

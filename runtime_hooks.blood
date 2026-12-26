@@ -163,6 +163,10 @@ pub struct JeiRuntimeState {
     pub inventory_slots: Vec<HighlightSlot>
     /// Matching mode applied to bare and `&resource_id` search terms (defaults to `.Enabled`).
     pub resource_id_search: SearchPrefixMode
+    /// Sort order of the ingredient list, most important stage first.
+    pub sort_stages: [IngredientSortStage; 7]
+    /// Catalog indices in the order of `sort_stages`. Empty when that is the order of `catalog` itself.
+    pub sort_order: Vec<u32>
 }
 
 /// Creates a new `JeiRuntimeState` with built-in recipe categories, empty indices, hidden modals,
@@ -230,6 +234,8 @@ pub fn JeiRuntimeState.new() -> JeiRuntimeState {
         tag_cycle_step: 0u64
         inventory_slots: Vec.new<HighlightSlot>()
         resource_id_search: SearchPrefixMode.Enabled
+        sort_stages: JEI_DEFAULT_SORT_STAGES
+        sort_order: Vec.new<u32>()
     }
 }
 
@@ -1799,10 +1805,93 @@ pub fn jei_render_inventory_highlights(
     dimmed
 }
 
+/// Compares catalog entries `a` and `b` by `stages`. The catalog itself is kept in creative menu
+/// order, so its index decides the `CreativeMenu` stage and every remaining tie.
+@budget(max_heap_allocs: 0)
+priv fn jh_compare_by_stages(cat: JeiCatalog, stages: [IngredientSortStage], a: u32, b: u32) -> Ordering {
+    let i: u64 = 0u64
+    while i < stages.len() && stages[i] != .CreativeMenu {
+        let c: i32 = sorter_cmp_stage(cat, stages[i], a, b)
+        if c != 0i32 {
+            return if c < 0i32 { Ordering.Less } else { Ordering.Greater }
+        }
+        i += 1u64
+    }
+    if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal }
+}
+
+/// Rebuilds `st.sort_order` from `st.sort_stages`. Call it whenever the catalog or the stages change.
+priv fn jh_rebuild_sort_order(mut st: JeiRuntimeState) {
+    st.sort_order.clear()
+    // The catalog is already sorted by mod, type and creative menu.
+    if st.sort_stages[0u64] == .ModName && st.sort_stages[1u64] == .IngredientType && st.sort_stages[2u64] == .CreativeMenu {
+        return
+    }
+    let n: u64 = st.catalog.entries.len()
+    let order: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u64 = 0u64
+    while i < n {
+        order.push(i.to_u32())
+        i += 1u64
+    }
+    let sl = order.view_of_mut()
+    std.slice.sort_by(mut sl, |a: u32, b: u32| -> Ordering {
+        jh_compare_by_stages(st.catalog, st.sort_stages, a, b)
+    })
+    st.sort_order = move order
+}
+
+/// Stores `stages` and rebuilds `st.sort_order` without refreshing the visible rows. Returns `true`
+/// when the order changed.
+priv fn jh_store_sort_stages(mut st: JeiRuntimeState, stages: [IngredientSortStage; 7]) -> bool {
+    if st.sort_stages == stages {
+        return false
+    }
+    st.sort_stages = stages
+    jh_rebuild_sort_order(mut st)
+    true
+}
+
+/// Sorts the ingredient list by `stages` (most important first), goes back to the first page and
+/// refreshes `st.visible_rows`. Returns `false` when `stages` is the current order.
+pub fn set_sort_stages(mut st: JeiRuntimeState, stages: [IngredientSortStage; 7]) -> bool {
+    if !jh_store_sort_stages(mut st, stages) {
+        return false
+    }
+    st.state.page = 0u32
+    st.state.scroll_y = 0.0f32
+    refresh_visible_rows(mut st)
+    true
+}
+
+/// Puts the catalog indices in `matched` into the order of `order`. Does nothing when `order` does
+/// not cover all `n` catalog entries.
+priv fn jh_order_matches(order: [u32], n: u64, mut matched: Vec<u32>) {
+    if n == 0u64 || order.len() != n || matched.len() <= 1u64 {
+        return
+    }
+    let keep: Vec<bool> = Vec.filled<bool>(n, false)
+    let i: u64 = 0u64
+    while i < matched.len() {
+        if matched[i].to_u64() < n {
+            keep[matched[i].to_u64()] = true
+        }
+        i += 1u64
+    }
+    matched.clear()
+    let oi: u64 = 0u64
+    while oi < n {
+        if order[oi].to_u64() < n && keep[order[oi].to_u64()] {
+            matched.push(order[oi])
+        }
+        oi += 1u64
+    }
+}
+
 /// Recomputes `st.state.filtered` and `st.visible_rows` by applying the compiled `st.query`
 /// (seeded by `text.TrigramIndex` when built), filtering out entries hidden by `st.subsets`
-/// (unless `st.edit_mode` is `true`, so hidden entries remain visible to toggle), and folding
-/// variants via `st.collapses`.
+/// (unless `st.edit_mode` is `true`, so hidden entries remain visible to toggle), sorting them by
+/// `st.sort_order`, and folding variants via `st.collapses`.
 pub fn refresh_visible_rows(mut st: JeiRuntimeState) {
     if !st.collapses.built && st.collapses.groups.len() > 0u64 {
         CollapseRegistry.build(mut st.collapses)
@@ -1817,6 +1906,7 @@ pub fn refresh_visible_rows(mut st: JeiRuntimeState) {
         st.resource_id_search,
         mut matched,
     )
+    jh_order_matches(st.sort_order.view_of(), st.catalog.entries.len(), mut matched)
 
     st.state.filtered.clear()
     let filter_subsets: bool = !st.edit_mode
@@ -3819,6 +3909,7 @@ pub fn jei_rebuild_catalog(mut st: JeiRuntimeState) {
     if st.categories.dirty {
         RecipeCategoryRegistry.build(mut st.categories)
     }
+    jh_rebuild_sort_order(mut st)
     refresh_visible_rows(mut st)
 }
 

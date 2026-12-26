@@ -23,6 +23,11 @@ pub const CONFIG_ROW_HEIGHT: f32 = 22.0f32
 /// Number of configurable ingredient sort-pipeline stages (`7`).
 pub const CONFIG_SORT_STAGE_COUNT: u64 = 7u64
 
+/// Default ingredient sort order: the creative menu order per mod, as in upstream JEI.
+pub const JEI_DEFAULT_SORT_STAGES: [IngredientSortStage; 7] = [
+    .ModName, .IngredientType, .CreativeMenu, .Alphabetical, .Tag, .Armor, .MaxDurability,
+]
+
 /// Number of configurable keybind rows (`33` upstream JEI bindings + `F7`, `F9`, `T`).
 pub const CONFIG_KEYBIND_COUNT: u64 = 36u64
 
@@ -700,15 +705,7 @@ pub fn JeiConfig.defaults() -> JeiConfig {
         max_cols: JEI_CONFIG_DEFAULT_MAX_COLS
         alignment: .TopRight
         shrink_to_fit: false
-        sort_stages: [
-            .ModName,
-            .IngredientType,
-            .Alphabetical,
-            .CreativeMenu,
-            .Tag,
-            .Armor,
-            .MaxDurability,
-        ]
+        sort_stages: JEI_DEFAULT_SORT_STAGES
         recipe_sort_bookmarks: true
         recipe_sort_craftable: false
         bookmark_add_pos: .End
