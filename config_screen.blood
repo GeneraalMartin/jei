@@ -686,8 +686,8 @@ pub fn JeiConfig.defaults() -> JeiConfig {
         mod_search: .RequirePrefix
         tag_search: .RequirePrefix
         tooltip_search: .Enabled
-        creative_tab_search: .Disabled
-        color_search: .Disabled
+        creative_tab_search: .RequirePrefix
+        color_search: .RequirePrefix
         resource_id_search: .Enabled
         search_completion: true
         search_mod_aliases: true
@@ -723,6 +723,19 @@ pub fn JeiConfig.defaults() -> JeiConfig {
         utility_visible: false
         keybind_codes: codes
         keybind_mods: mods
+    }
+}
+
+/// Returns the search modes set in `cfg`, except for `cfg.resource_id_search`.
+@budget(max_heap_allocs: 0)
+pub fn JeiConfig.search_modes(cfg: JeiConfig) -> JeiSearchModes {
+    JeiSearchModes {
+        mod_name: cfg.mod_search
+        tag: cfg.tag_search
+        tooltip: cfg.tooltip_search
+        creative_tab: cfg.creative_tab_search
+        color: cfg.color_search
+        short_mod_names: cfg.search_short_mod_names
     }
 }
 
