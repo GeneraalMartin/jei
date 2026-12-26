@@ -152,15 +152,17 @@ priv const JHK_BUILTIN_SCREEN_MIN: u32 = 0xFF00u32
 priv const JHK_BG_STYLE_CFG_KEY: str = "jei.bg_style"
 
 /// Number of `JeiConfig` options stored as plain numbers through `jhk_config_option_*`.
-priv const JHK_CONFIG_OPTION_COUNT: u64 = 11u64
+priv const JHK_CONFIG_OPTION_COUNT: u64 = 17u64
 
 /// `marrow.Save` config keys of those options, in the order of `jhk_config_option_get`.
-priv const JHK_CONFIG_OPTION_KEYS: [str; 11] = [
+priv const JHK_CONFIG_OPTION_KEYS: [str; 17] = [
     "jei.recipe_gui_width", "jei.recipe_gui_height", "jei.max_recipe_gui_cols",
     "jei.recipe_sort_bookmarks", "jei.recipe_sort_craftable",
     "jei.lookup_history_rows", "jei.lookup_history_side",
     "jei.search_advanced_tooltips", "jei.utility_visible",
     "jei.max_rows", "jei.max_cols",
+    "jei.mod_search", "jei.tag_search", "jei.tooltip_search",
+    "jei.creative_tab_search", "jei.color_search", "jei.search_short_mod_names",
 ]
 
 priv const JHK_VANILLA_INV_W: f32 = 176.0f32
@@ -1418,7 +1420,13 @@ priv fn jhk_config_option_get(cfg: JeiConfig, idx: u64) -> u32 {
         7u64 => if cfg.search_advanced_tooltips { 1u32 } else { 0u32 },
         8u64 => if cfg.utility_visible { 1u32 } else { 0u32 },
         9u64 => jhk_clamp_overlay_rows_cfg(cfg.max_rows).to_u32(),
-        _ => jhk_clamp_overlay_cols(cfg.max_cols).to_u32(),
+        10u64 => jhk_clamp_overlay_cols(cfg.max_cols).to_u32(),
+        11u64 => SearchPrefixMode.to_u32(cfg.mod_search),
+        12u64 => SearchPrefixMode.to_u32(cfg.tag_search),
+        13u64 => SearchPrefixMode.to_u32(cfg.tooltip_search),
+        14u64 => SearchPrefixMode.to_u32(cfg.creative_tab_search),
+        15u64 => SearchPrefixMode.to_u32(cfg.color_search),
+        _ => if cfg.search_short_mod_names { 1u32 } else { 0u32 },
     }
 }
 
@@ -1431,6 +1439,7 @@ priv fn jhk_config_option_range(idx: u64) -> (u32, u32) {
         5u64 => (1u32, 4u32),
         9u64 => (1u32, JEI_CONFIG_MAX_ROWS_UNLIMITED.to_u32()),
         10u64 => (JEI_CONFIG_MIN_COLS.to_u32(), JEI_CONFIG_MAX_COLS.to_u32()),
+        11u64 | 12u64 | 13u64 | 14u64 | 15u64 => (0u32, 2u32),
         _ => (0u32, 1u32),
     }
 }
@@ -1453,7 +1462,13 @@ priv fn jhk_config_option_set(mut cfg: JeiConfig, idx: u64, v: u32) -> bool {
         7u64 => { cfg.search_advanced_tooltips = on }
         8u64 => { cfg.utility_visible = on }
         9u64 => { cfg.max_rows = v.to_i32() }
-        _ => { cfg.max_cols = v.to_i32() }
+        10u64 => { cfg.max_cols = v.to_i32() }
+        11u64 => { cfg.mod_search = SearchPrefixMode.from_u32(v) }
+        12u64 => { cfg.tag_search = SearchPrefixMode.from_u32(v) }
+        13u64 => { cfg.tooltip_search = SearchPrefixMode.from_u32(v) }
+        14u64 => { cfg.creative_tab_search = SearchPrefixMode.from_u32(v) }
+        15u64 => { cfg.color_search = SearchPrefixMode.from_u32(v) }
+        _ => { cfg.search_short_mod_names = on }
     }
     true
 }
@@ -1579,6 +1594,13 @@ priv fn jhk_load_config_cfg(mut box_val: JhkLiveBox) needs { marrow.Save } {
     if rid_s == "0" || rid_s == "1" || rid_s == "2" {
         if jhk_parse_dec_u32(rid_s) is .Some(rv) {
             box_val.config.resource_id_search = SearchPrefixMode.from_u32(rv)
+        }
+    }
+    let modes: JeiSearchModes = JeiConfig.search_modes(box_val.config)
+    if box_val.state.search_modes != modes {
+        box_val.state.search_modes = modes
+        if box_val.state.state.query.len() > 0u64 {
+            box_val.rows_dirty = true
         }
     }
     if box_val.state.resource_id_search != box_val.config.resource_id_search {
@@ -2449,6 +2471,7 @@ priv fn jhk_inspect_search_count(query: str) -> u32 needs { marrow.Save } {
                 box_val.state.catalog_tabs.view_of(),
                 box_val.state.catalog_ids.view_of(),
                 box_val.config.resource_id_search,
+                JeiConfig.search_modes(box_val.config),
                 mut matched,
             )
             let cnt: u32 = matched.len().to_u32()
@@ -4635,6 +4658,9 @@ priv fn jhk_apply_config_to_state(mut box_val: JhkLiveBox) -> bool needs { marro
     box_val.lookup_history.enabled = box_val.config.lookup_history_enabled
     box_val.lookup_history.max_rows = jhk_clamp_history_rows(box_val.config.lookup_history_rows)
     box_val.lookup_history.side = box_val.config.lookup_history_side
+    if set_search_modes(mut box_val.state, JeiConfig.search_modes(box_val.config)) {
+        box_val.rows_dirty = false
+    }
     if box_val.state.resource_id_search != box_val.config.resource_id_search {
         set_resource_id_search_mode(mut box_val.state, box_val.config.resource_id_search)
         box_val.state.state.page = 0u32

@@ -159,6 +159,8 @@ pub struct JeiRuntimeState {
     pub edit_mode: bool
     /// Most recently synced 1-second tag-ingredient cycle bucket (`last_now_ms / TAG_CYCLE_INTERVAL_MS`).
     pub tag_cycle_step: u64
+    /// Modes of the search fields besides the resource ID (defaults to `JeiSearchModes.prefix_only()`).
+    pub search_modes: JeiSearchModes
     /// Active screen-space player or container inventory slots dimmed during highlight mode.
     pub inventory_slots: Vec<HighlightSlot>
     /// Matching mode applied to bare and `&resource_id` search terms (defaults to `.Enabled`).
@@ -232,6 +234,7 @@ pub fn JeiRuntimeState.new() -> JeiRuntimeState {
         search_history: SearchHistory.new()
         edit_mode: false
         tag_cycle_step: 0u64
+        search_modes: JeiSearchModes.prefix_only()
         inventory_slots: Vec.new<HighlightSlot>()
         resource_id_search: SearchPrefixMode.Enabled
         sort_stages: JEI_DEFAULT_SORT_STAGES
@@ -1581,6 +1584,7 @@ priv fn jh_matches_catalog_entry_sep(
     creative_tab: str,
     resource_id: str,
     resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
 ) -> bool {
     let cn: u64 = query.clauses.len()
     if cn == 0u64 {
@@ -1613,9 +1617,11 @@ priv fn jh_matches_catalog_entry_sep(
                     jcat_eq_sep_ci(cat.entries[iu].name, t.text)
                         || (resource_id_mode == .Enabled && contains_ascii_ci(eff_rid, t.text) && eff_rid.len() == t.text.len())
                 }
-                if t.negated { !raw_hit } else { raw_hit }
+                let hit: bool = raw_hit
+                    || gs_match_enabled_fields(query, t, cat, idx, color, creative_tab, resource_id, .Disabled, modes)
+                if t.negated { !hit } else { hit }
             } else {
-                gs_match_term_catalog(query, t, cat, idx, color, creative_tab, resource_id, resource_id_mode)
+                gs_match_term_catalog(query, t, cat, idx, color, creative_tab, resource_id, resource_id_mode, modes)
             }
             if !term_ok {
                 ok = false
@@ -1639,13 +1645,14 @@ priv fn jh_matches_catalog_entry_with_mode(
     creative_tab: str,
     resource_id: str,
     resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
 ) -> bool {
     if !jh_query_has_name_underscore(query) {
-        return ExtQuery.matches_catalog_entry_with_resource_id_mode(
-            query, cat, idx, color, creative_tab, resource_id, resource_id_mode,
+        return ExtQuery.matches_catalog_entry_with_modes(
+            query, cat, idx, color, creative_tab, resource_id, resource_id_mode, modes,
         )
     }
-    jh_matches_catalog_entry_sep(query, cat, idx, color, creative_tab, resource_id, resource_id_mode)
+    jh_matches_catalog_entry_sep(query, cat, idx, color, creative_tab, resource_id, resource_id_mode, modes)
 }
 
 priv fn jh_filter_catalog_with_mode(
@@ -1655,11 +1662,12 @@ priv fn jh_filter_catalog_with_mode(
     creative_tabs: [str],
     resource_ids: [str],
     resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
     mut out: Vec<u32>,
 ) {
     if !jh_query_has_name_underscore(query) {
-        ExtQuery.filter_catalog_with_resource_id_mode(
-            query, cat, colors, creative_tabs, resource_ids, resource_id_mode, mut out,
+        ExtQuery.filter_catalog_with_modes(
+            query, cat, colors, creative_tabs, resource_ids, resource_id_mode, modes, mut out,
         )
         return
     }
@@ -1674,7 +1682,7 @@ priv fn jh_filter_catalog_with_mode(
             let col: str = if i < clen { colors[i] } else { "" }
             let tab: str = if i < tlen { creative_tabs[i] } else { "" }
             let rid: str = if i < rlen { resource_ids[i] } else { "" }
-            if jh_matches_catalog_entry_sep(query, cat, i.to_u32(), col, tab, rid, resource_id_mode) {
+            if jh_matches_catalog_entry_sep(query, cat, i.to_u32(), col, tab, rid, resource_id_mode, modes) {
                 out.push(i.to_u32())
             }
         }
@@ -1699,7 +1707,7 @@ pub fn jei_item_matches_search(st: JeiRuntimeState, key: u64) -> bool {
     let tab: str = if iu < st.catalog_tabs.len() { st.catalog_tabs[iu] } else { "" }
     let rid: str = if iu < st.catalog_ids.len() { st.catalog_ids[iu] } else { "" }
     jh_matches_catalog_entry_with_mode(
-        st.query, st.catalog, idx, col, tab, rid, st.resource_id_search,
+        st.query, st.catalog, idx, col, tab, rid, st.resource_id_search, st.search_modes,
     )
 }
 
@@ -1904,6 +1912,7 @@ pub fn refresh_visible_rows(mut st: JeiRuntimeState) {
         st.catalog_tabs.view_of(),
         st.catalog_ids.view_of(),
         st.resource_id_search,
+        st.search_modes,
         mut matched,
     )
     jh_order_matches(st.sort_order.view_of(), st.catalog.entries.len(), mut matched)
@@ -1974,6 +1983,19 @@ pub fn set_resource_id_search_mode(mut st: JeiRuntimeState, mode: SearchPrefixMo
     }
     st.resource_id_search = mode
     refresh_visible_rows(mut st)
+}
+
+/// Updates `st.search_modes`, goes back to the first page and refreshes `st.visible_rows`. Returns
+/// `false` when `modes` are the current ones.
+pub fn set_search_modes(mut st: JeiRuntimeState, modes: JeiSearchModes) -> bool {
+    if st.search_modes == modes {
+        return false
+    }
+    st.search_modes = modes
+    st.state.page = 0u32
+    st.state.scroll_y = 0.0f32
+    refresh_visible_rows(mut st)
+    true
 }
 
 /// Records the current `st.state.query` into `st.search_history` (ignoring empty or consecutive

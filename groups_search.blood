@@ -2709,14 +2709,53 @@ priv fn gs_match_any_tag(query: ExtQuery, term: ExtQueryTerm, tags: [str]) -> bo
     false
 }
 
-priv fn gs_match_mod(query: ExtQuery, term: ExtQueryTerm, mod_id: str, mod_name: str) -> bool {
+/// Player settings for the search fields besides the name and the resource ID.
+@derive(Copy, Eq)
+pub struct JeiSearchModes {
+    /// Mode of the mod name and ID (`@mod`).
+    pub mod_name: SearchPrefixMode,
+    /// Mode of the tags (`#tag`).
+    pub tag: SearchPrefixMode,
+    /// Mode of the tooltip (`$tooltip`).
+    pub tooltip: SearchPrefixMode,
+    /// Mode of the creative tab (`%tab`).
+    pub creative_tab: SearchPrefixMode,
+    /// Mode of the color (`^color`).
+    pub color: SearchPrefixMode,
+    /// Whether initials find a mod, such as `@rs` for Refined Storage.
+    pub short_mod_names: bool,
+}
+
+/// Returns the modes where every field needs its prefix and initials find a mod.
+pub fn JeiSearchModes.prefix_only() -> JeiSearchModes {
+    JeiSearchModes {
+        mod_name: .RequirePrefix,
+        tag: .RequirePrefix,
+        tooltip: .RequirePrefix,
+        creative_tab: .RequirePrefix,
+        color: .RequirePrefix,
+        short_mod_names: true,
+    }
+}
+
+/// Returns `true` when a term without a prefix looks further than the name.
+@budget(max_heap_allocs: 0)
+pub fn JeiSearchModes.any_enabled(modes: JeiSearchModes) -> bool {
+    modes.mod_name == .Enabled
+        || modes.tag == .Enabled
+        || modes.tooltip == .Enabled
+        || modes.creative_tab == .Enabled
+        || modes.color == .Enabled
+}
+
+priv fn gs_match_mod(query: ExtQuery, term: ExtQueryTerm, mod_id: str, mod_name: str, short_names: bool) -> bool {
     if gs_match_value(query, term, mod_id) {
         return true
     }
     if mod_name.len() > 0u64 && gs_match_value(query, term, mod_name) {
         return true
     }
-    if term.mode == .Contains {
+    if short_names && term.mode == .Contains {
         if mod_name.len() > 0u64 && storage.matches_mod_initials(mod_name, term.text) {
             return true
         }
@@ -2745,7 +2784,7 @@ priv fn gs_match_term_fields(
                 false
             }
         },
-        .Mod => gs_match_mod(query, term, fields.mod_id, mod_name),
+        .Mod => gs_match_mod(query, term, fields.mod_id, mod_name, true),
         .Tooltip => gs_match_value(query, term, fields.tooltip),
         .Color => gs_match_value(query, term, fields.color),
         .Tag => gs_match_any_tag(query, term, tags),
@@ -2768,7 +2807,7 @@ priv fn gs_match_term_target(
 ) -> bool {
     let hit: bool = match term.field {
         .Name => gs_match_value(query, term, target.name),
-        .Mod => gs_match_mod(query, term, target.mod_id, ""),
+        .Mod => gs_match_mod(query, term, target.mod_id, "", true),
         .Tooltip => gs_match_value(query, term, target.tooltip),
         .Color => gs_match_value(query, term, target.color),
         .Tag => gs_match_any_tag(query, term, target.tags.view_of()),
@@ -2778,37 +2817,34 @@ priv fn gs_match_term_target(
     if term.negated { !hit } else { hit }
 }
 
-priv fn gs_match_term_catalog(
+/// Returns `true` when the tooltip of `cat.entries[idx]` only repeats its resource ID.
+priv fn gs_tooltip_is_resource_id(cat: JeiCatalog, idx: u32, resource_id: str) -> bool {
+    let iu: u64 = idx.to_u64()
+    if resource_id.len() > 0u64 {
+        std.bytes.eq(cat.entries[iu].tooltip, resource_id)
+    } else {
+        iu < cat.resource_ids.len() && std.bytes.eq(cat.entries[iu].tooltip, cat.resource_ids[iu])
+    }
+}
+
+/// Matches `term` against one `field` of `cat.entries[idx]`, whatever the search modes are.
+priv fn gs_match_field_catalog(
     query: ExtQuery,
     term: ExtQueryTerm,
+    field: ExtField,
     cat: JeiCatalog,
     idx: u32,
     color: str,
     creative_tab: str,
     resource_id: str,
-    resource_id_mode: SearchPrefixMode,
+    short_names: bool,
 ) -> bool {
     let iu: u64 = idx.to_u64()
-    let hit: bool = match term.field {
-        .Name => {
-            if gs_match_value(query, term, cat.entries[iu].name) {
-                true
-            } else if resource_id_mode == .Enabled {
-                let eff_rid: str = if resource_id.len() > 0u64 {
-                    resource_id
-                } else if iu < cat.resource_ids.len() {
-                    cat.resource_ids[iu]
-                } else {
-                    ""
-                }
-                gs_match_value(query, term, eff_rid)
-            } else {
-                false
-            }
-        },
+    match field {
+        .Name => gs_match_value(query, term, cat.entries[iu].name),
         .Mod => {
             let mname: str = if iu < cat.mod_names.len() { cat.mod_names[iu] } else { "" }
-            gs_match_mod(query, term, cat.entries[iu].mod_id, mname)
+            gs_match_mod(query, term, cat.entries[iu].mod_id, mname, short_names)
         },
         .Tooltip => gs_match_value(query, term, cat.entries[iu].tooltip),
         .Color => {
@@ -2836,20 +2872,74 @@ priv fn gs_match_term_catalog(
             gs_match_value(query, term, eff_tab)
         },
         .ResourceId => {
-            if resource_id_mode == .Disabled {
-                false
+            let eff_rid: str = if resource_id.len() > 0u64 {
+                resource_id
+            } else if iu < cat.resource_ids.len() {
+                cat.resource_ids[iu]
             } else {
-                let eff_rid: str = if resource_id.len() > 0u64 {
-                    resource_id
-                } else if iu < cat.resource_ids.len() {
-                    cat.resource_ids[iu]
-                } else {
-                    ""
-                }
-                gs_match_value(query, term, eff_rid)
+                ""
             }
+            gs_match_value(query, term, eff_rid)
         },
     }
+}
+
+/// Matches a `term` without a prefix against every field that is `Enabled`, except for the name.
+priv fn gs_match_enabled_fields(
+    query: ExtQuery,
+    term: ExtQueryTerm,
+    cat: JeiCatalog,
+    idx: u32,
+    color: str,
+    creative_tab: str,
+    resource_id: str,
+    resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
+) -> bool {
+    let fields: [ExtField; 6] = [.ResourceId, .Mod, .Tag, .CreativeTab, .Color, .Tooltip]
+    let on: [bool; 6] = [
+        resource_id_mode == .Enabled,
+        modes.mod_name == .Enabled,
+        modes.tag == .Enabled,
+        modes.creative_tab == .Enabled,
+        modes.color == .Enabled,
+        // Items without a tooltip of their own carry their resource ID there, which has its own mode.
+        modes.tooltip == .Enabled && !gs_tooltip_is_resource_id(cat, idx, resource_id),
+    ]
+    let i: u64 = 0u64
+    while i < 6u64 {
+        if on[i] && gs_match_field_catalog(query, term, fields[i], cat, idx, color, creative_tab, resource_id, modes.short_mod_names) {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn gs_match_term_catalog(
+    query: ExtQuery,
+    term: ExtQueryTerm,
+    cat: JeiCatalog,
+    idx: u32,
+    color: str,
+    creative_tab: str,
+    resource_id: str,
+    resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
+) -> bool {
+    let mode: SearchPrefixMode = match term.field {
+        .Name => .RequirePrefix,
+        .Mod => modes.mod_name,
+        .Tooltip => modes.tooltip,
+        .Color => modes.color,
+        .Tag => modes.tag,
+        .CreativeTab => modes.creative_tab,
+        .ResourceId => resource_id_mode,
+    }
+    let hit: bool = mode != .Disabled
+        && (gs_match_field_catalog(query, term, term.field, cat, idx, color, creative_tab, resource_id, modes.short_mod_names)
+            || (term.field == .Name
+                && gs_match_enabled_fields(query, term, cat, idx, color, creative_tab, resource_id, resource_id_mode, modes)))
     if term.negated { !hit } else { hit }
 }
 
@@ -2952,8 +3042,9 @@ pub fn ExtQuery.matches(query: ExtQuery, target: ExtSearchTarget) -> bool {
 }
 
 /// Evaluates `query` against `cat.entries[idx]` paired with optional `color`, `creative_tab`,
-/// and `resource_id` metadata strings, applying `resource_id_mode` to bare and `&resource_id` terms.
-pub fn ExtQuery.matches_catalog_entry_with_resource_id_mode(
+/// and `resource_id` metadata strings, applying `resource_id_mode` to bare and `&resource_id` terms
+/// and `modes` to the other fields.
+pub fn ExtQuery.matches_catalog_entry_with_modes(
     query: ExtQuery,
     cat: JeiCatalog,
     idx: u32,
@@ -2961,6 +3052,7 @@ pub fn ExtQuery.matches_catalog_entry_with_resource_id_mode(
     creative_tab: str,
     resource_id: str,
     resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
 ) -> bool {
     let iu: u64 = idx.to_u64()
     if iu >= cat.entries.len() {
@@ -2976,7 +3068,7 @@ pub fn ExtQuery.matches_catalog_entry_with_resource_id_mode(
         let ok: bool = true
         let ti: u64 = 0u64
         while ti < tn {
-            if !gs_match_term_catalog(query, query.clauses[ci].terms[ti], cat, idx, color, creative_tab, resource_id, resource_id_mode) {
+            if !gs_match_term_catalog(query, query.clauses[ci].terms[ti], cat, idx, color, creative_tab, resource_id, resource_id_mode, modes) {
                 ok = false
                 break
             }
@@ -2988,6 +3080,22 @@ pub fn ExtQuery.matches_catalog_entry_with_resource_id_mode(
         ci += 1u64
     }
     false
+}
+
+/// Evaluates `query` against `cat.entries[idx]` paired with optional `color`, `creative_tab`,
+/// and `resource_id` metadata strings, applying `resource_id_mode` to bare and `&resource_id` terms.
+pub fn ExtQuery.matches_catalog_entry_with_resource_id_mode(
+    query: ExtQuery,
+    cat: JeiCatalog,
+    idx: u32,
+    color: str,
+    creative_tab: str,
+    resource_id: str,
+    resource_id_mode: SearchPrefixMode,
+) -> bool {
+    ExtQuery.matches_catalog_entry_with_modes(
+        query, cat, idx, color, creative_tab, resource_id, resource_id_mode, JeiSearchModes.prefix_only(),
+    )
 }
 
 /// Evaluates `query` against `cat.entries[idx]` paired with optional `color`, `creative_tab`,
@@ -3024,11 +3132,12 @@ priv fn gs_clause_matches_catalog(
     creative_tab: str,
     resource_id: str,
     resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
 ) -> bool {
     let tn: u64 = clause.terms.len()
     let ti: u64 = 0u64
     while ti < tn {
-        if !gs_match_term_catalog(query, clause.terms[ti], cat, idx, color, creative_tab, resource_id, resource_id_mode) {
+        if !gs_match_term_catalog(query, clause.terms[ti], cat, idx, color, creative_tab, resource_id, resource_id_mode, modes) {
             return false
         }
         ti += 1u64
@@ -3037,18 +3146,20 @@ priv fn gs_clause_matches_catalog(
 }
 
 /// Filters non-hidden entries in `cat` against `query` using optional parallel `colors`,
-/// `creative_tabs`, and `resource_ids` slices and `resource_id_mode`.
+/// `creative_tabs`, and `resource_ids` slices, `resource_id_mode` and
+/// `modes`.
 ///
 /// Seeds candidate sets from `cat.name_index` (`text.TrigramIndex`) only when `cat` is built,
-/// `resource_id_mode != .Enabled` (because `cat.name_index` indexes display names only), and a
+/// no other field is `Enabled` for bare terms (because `cat.name_index` indexes display names only), and a
 /// clause contains a positive `Name` `Contains` or `Exact` predicate of at least 3 bytes.
-pub fn ExtQuery.filter_catalog_with_resource_id_mode(
+pub fn ExtQuery.filter_catalog_with_modes(
     query: ExtQuery,
     cat: JeiCatalog,
     colors: [str],
     creative_tabs: [str],
     resource_ids: [str],
     resource_id_mode: SearchPrefixMode,
+    modes: JeiSearchModes,
     mut out: Vec<u32>,
 ) {
     out.clear()
@@ -3071,7 +3182,7 @@ pub fn ExtQuery.filter_catalog_with_resource_id_mode(
         return
     }
 
-    let allow_name_trigram: bool = resource_id_mode != .Enabled
+    let allow_name_trigram: bool = resource_id_mode != .Enabled && !JeiSearchModes.any_enabled(modes)
     let can_trigram: bool = allow_name_trigram && cat.built && cat.name_index.entry_count.to_u64() == n
     if !can_trigram {
         let i: u64 = 0u64
@@ -3080,7 +3191,7 @@ pub fn ExtQuery.filter_catalog_with_resource_id_mode(
                 let col: str = if i < clen { colors[i] } else { "" }
                 let tab: str = if i < tlen { creative_tabs[i] } else { "" }
                 let rid: str = if i < rlen { resource_ids[i] } else { "" }
-                if ExtQuery.matches_catalog_entry_with_resource_id_mode(query, cat, i.to_u32(), col, tab, rid, resource_id_mode) {
+                if ExtQuery.matches_catalog_entry_with_modes(query, cat, i.to_u32(), col, tab, rid, resource_id_mode, modes) {
                     out.push(i.to_u32())
                 }
             }
@@ -3142,7 +3253,7 @@ pub fn ExtQuery.filter_catalog_with_resource_id_mode(
                     let col: str = if iu < clen { colors[iu] } else { "" }
                     let tab: str = if iu < tlen { creative_tabs[iu] } else { "" }
                     let rid: str = if iu < rlen { resource_ids[iu] } else { "" }
-                    if gs_clause_matches_catalog(query, query.clauses[ci], cat, id, col, tab, rid, resource_id_mode) {
+                    if gs_clause_matches_catalog(query, query.clauses[ci], cat, id, col, tab, rid, resource_id_mode, modes) {
                         mark_seen_and_push(mut seen, mut out, id)
                     }
                 }
@@ -3155,7 +3266,7 @@ pub fn ExtQuery.filter_catalog_with_resource_id_mode(
                     let col: str = if ei < clen { colors[ei] } else { "" }
                     let tab: str = if ei < tlen { creative_tabs[ei] } else { "" }
                     let rid: str = if ei < rlen { resource_ids[ei] } else { "" }
-                    if gs_clause_matches_catalog(query, query.clauses[ci], cat, ei.to_u32(), col, tab, rid, resource_id_mode) {
+                    if gs_clause_matches_catalog(query, query.clauses[ci], cat, ei.to_u32(), col, tab, rid, resource_id_mode, modes) {
                         mark_seen_and_push(mut seen, mut out, ei.to_u32())
                     }
                 }
@@ -3167,6 +3278,22 @@ pub fn ExtQuery.filter_catalog_with_resource_id_mode(
     if cn > 1u64 {
         out.sort()
     }
+}
+
+/// Filters non-hidden entries in `cat` like `ExtQuery.filter_catalog_with_modes` with
+/// `JeiSearchModes.prefix_only()`.
+pub fn ExtQuery.filter_catalog_with_resource_id_mode(
+    query: ExtQuery,
+    cat: JeiCatalog,
+    colors: [str],
+    creative_tabs: [str],
+    resource_ids: [str],
+    resource_id_mode: SearchPrefixMode,
+    mut out: Vec<u32>,
+) {
+    ExtQuery.filter_catalog_with_modes(
+        query, cat, colors, creative_tabs, resource_ids, resource_id_mode, JeiSearchModes.prefix_only(), mut out,
+    )
 }
 
 /// Filters non-hidden entries in `cat` against `query` using optional parallel `colors`,

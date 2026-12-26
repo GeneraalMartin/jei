@@ -5468,6 +5468,127 @@ test "jei_v2_config_screen_options_survive_a_restart" {
     }
 }
 
+priv fn jvl_t_modes_state() -> JeiRuntimeState {
+    let st: JeiRuntimeState = JeiRuntimeState.new()
+    let ids: [str; 3] = ["minecraft:apple", "refinedstorage:red_grid", "minecraft:oak_log"]
+    let names: [str; 3] = ["Apple", "Grid", "Oak Log"]
+    let mods: [str; 3] = ["minecraft", "refinedstorage", "minecraft"]
+    let mod_names: [str; 3] = ["Minecraft", "Refined Storage", "Minecraft"]
+    let tips: [str; 3] = ["Keeps the doctor away", "refinedstorage:red_grid", "minecraft:oak_log"]
+    let tabs: [str; 3] = ["food_and_drinks", "storage", "natural_blocks"]
+    let colors: [str; 3] = ["", "red", ""]
+    let tags: [str; 1] = ["minecraft:logs"]
+    let i: u64 = 0u64
+    while i < 3u64 {
+        let _: u32 = JeiCatalog.add_uid_with_meta(
+            mut st.catalog, IngredientUid.item(content.id_hash_full(ids[i]), component.META_ID_EMPTY),
+            names[i], mods[i], tips[i], if i == 2u64 { tags[0u64..1u64] } else { tags[0u64..0u64] }, false,
+            CatalogMeta {
+                resource_id: ids[i].clone(), mod_name: mod_names[i].clone(), creative_tab: tabs[i].clone(),
+                color: colors[i].clone(), max_stack: 64u8, armor: 0u16, durability: 0u32, creative_order: CREATIVE_ORDER_UNSET,
+            },
+        )
+        i += 1u64
+    }
+    set_resource_id_search_mode(mut st, .Disabled)
+    jei_rebuild_catalog(mut st)
+    st
+}
+
+priv fn jvl_t_modes_all(mode: SearchPrefixMode, short_names: bool) -> JeiSearchModes {
+    JeiSearchModes { mod_name: mode, tag: mode, tooltip: mode, creative_tab: mode, color: mode, short_mod_names: short_names }
+}
+
+test "jei_v2_search_modes_decide_what_a_search_finds" {
+    let st: JeiRuntimeState = jvl_t_modes_state()
+    let bare: [str; 5] = ["refined", "logs", "doctor", "food", "red"]
+    let prefixed: [str; 5] = ["@refined", "#logs", "$$doctor", "%food", "^red"]
+    let negated: [str; 5] = ["-@refined", "-#logs", "-$$doctor", "-%food", "-^red"]
+    let entry: [u32; 5] = [1u32, 2u32, 0u32, 0u32, 1u32]
+    let i: u64 = 0u64
+    while i < 5u64 {
+        let _: bool = set_search_modes(mut st, jvl_t_modes_all(.RequirePrefix, true))
+        set_search_query(mut st, bare[i])
+        assert st.state.filtered.len() == 0u64
+        set_search_query(mut st, prefixed[i])
+        assert st.state.filtered.len() == 1u64 && st.state.filtered[0u64] == entry[i]
+        set_search_query(mut st, negated[i])
+        assert st.state.filtered.len() == 2u64
+
+        let _: bool = set_search_modes(mut st, jvl_t_modes_all(.Enabled, true))
+        set_search_query(mut st, bare[i])
+        assert st.state.filtered.len() == 1u64 && st.state.filtered[0u64] == entry[i]
+        set_search_query(mut st, prefixed[i])
+        assert st.state.filtered.len() == 1u64 && st.state.filtered[0u64] == entry[i]
+
+        let _: bool = set_search_modes(mut st, jvl_t_modes_all(.Disabled, true))
+        set_search_query(mut st, bare[i])
+        assert st.state.filtered.len() == 0u64
+        set_search_query(mut st, prefixed[i])
+        assert st.state.filtered.len() == 0u64
+        i += 1u64
+    }
+
+    // A tooltip that only repeats the resource ID follows the Resource ID mode, and so does an underscore term.
+    let _: bool = set_search_modes(mut st, jvl_t_modes_all(.Enabled, true))
+    set_search_query(mut st, "red_grid")
+    assert st.state.filtered.len() == 0u64
+    set_search_query(mut st, "food_and")
+    assert st.state.filtered.len() == 1u64 && st.state.filtered[0u64] == 0u32
+    set_search_query(mut st, "-food_and")
+    assert st.state.filtered.len() == 2u64
+    // Terms can match different fields, and the name still counts.
+    set_search_query(mut st, "refined grid")
+    assert st.state.filtered.len() == 1u64
+
+    // Changing a mode searches again and goes back to the first page.
+    set_search_query(mut st, "logs")
+    st.state.page = 3u32
+    assert set_search_modes(mut st, JeiSearchModes.prefix_only()) && st.state.filtered.len() == 0u64 && st.state.page == 0u32
+    assert !set_search_modes(mut st, JeiSearchModes.prefix_only())
+}
+
+test "jei_v2_short_mod_names_can_be_turned_off" {
+    let st: JeiRuntimeState = jvl_t_modes_state()
+    set_search_query(mut st, "@rs")
+    assert st.state.filtered.len() == 1u64 && st.state.filtered[0u64] == 1u32
+    let _: bool = set_search_modes(mut st, jvl_t_modes_all(.RequirePrefix, false))
+    assert st.state.filtered.len() == 0u64
+    set_search_query(mut st, "@refined")
+    assert st.state.filtered.len() == 1u64
+}
+
+test "jei_v2_search_modes_survive_a_restart" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer marrow.sim_close(move sim)
+    provide { marrow.SimHost(sim) } {
+        let first: JhkLiveBox = jhk_fresh_box(1u64)
+        first.config.mod_search = .Enabled
+        first.config.tag_search = .Disabled
+        first.config.tooltip_search = .RequirePrefix
+        first.config.creative_tab_search = .Enabled
+        first.config.color_search = .Disabled
+        first.config.search_short_mod_names = false
+        let _: bool = jhk_apply_config_to_state(mut first)
+        assert first.state.search_modes == JeiConfig.search_modes(first.config)
+
+        let next: JhkLiveBox = jhk_fresh_box(2u64)
+        jhk_load_config_cfg(mut next)
+        assert next.config == first.config && next.state.search_modes == first.state.search_modes
+
+        let bad: [str; 4] = ["", "abc", "-1", "3"]
+        let i: u64 = 0u64
+        while i < 4u64 {
+            marrow.Save.cfg_set("jei.tag_search", bad[i])
+            marrow.Save.cfg_set("jei.color_search", bad[i])
+            let b: JhkLiveBox = jhk_fresh_box(3u64)
+            jhk_load_config_cfg(mut b)
+            assert b.config.tag_search == .RequirePrefix && b.config.color_search == .RequirePrefix
+            i += 1u64
+        }
+    }
+}
+
 test "jei_v2_overlay_size_bounds_and_nan_guards" {
     let base: layout.Rect = layout.rect(10.0f32, 6.0f32, 220.0f32, 468.0f32)
     assert jsdk_limit_overlay_rows(base, 0u32).h == 468.0f32
