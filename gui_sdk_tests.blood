@@ -1406,3 +1406,34 @@ test "jsdkt_slots_mark_ignored_and_read_only_while_keeping_interactions" {
     )
     assert f_hist == .Some(want_light)
 }
+priv fn jsdkt_recipe_page_size(max_columns: u32, width: f32) -> u16 {
+    let s: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = jsdkt_new_sim(960i32, 540i32)
+    defer marrow.sim_close(move s)
+    let mv: JeiSdkRecipeModalView = JeiSdkRecipeModalView.new()
+    mv.width = width
+    mv.height = 175.0f32
+    mv.max_columns = max_columns
+    mv.total_recipes = 40u32
+    let ci: u32 = 0u32
+    while ci < 40u32 {
+        let c: JeiSdkRecipeCard = JeiSdkRecipeCard.new(ci + 1u32, .Crafting)
+        mv.recipes.push(move c)
+        ci += 1u32
+    }
+    let act: JeiGuiSdkAction = provide { marrow.SimHost(s) } {
+        render_recipe_modal_sdk(kit_vanilla.VanillaTheme.dark(), mv)
+    }
+    act.page_size
+}
+
+test "jsdkt_recipe_modal_shows_up_to_four_columns" {
+    let one: u16 = jsdkt_recipe_page_size(1u32, 600.0f32)
+    assert one >= 1u16
+    assert jsdkt_recipe_page_size(0u32, 600.0f32) == one
+    assert jsdkt_recipe_page_size(2u32, 600.0f32) == one * 2u16
+    assert jsdkt_recipe_page_size(3u32, 600.0f32) == one * 3u16
+    assert jsdkt_recipe_page_size(4u32, 600.0f32) == one * 4u16
+    assert jsdkt_recipe_page_size(std.u32.MAX, 600.0f32) == one * 4u16
+    // The width still decides how many fit.
+    assert jsdkt_recipe_page_size(4u32, 198.0f32) == one
+}

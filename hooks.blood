@@ -1450,7 +1450,7 @@ priv fn jhk_config_option_range(idx: u64) -> (u32, u32) {
     match idx {
         0u64 => (198u32, 600u32),
         1u64 => (175u32, 700u32),
-        2u64 => (1u32, 4u32),
+        2u64 => (1u32, JEI_RECIPES_MAX_COLS),
         5u64 => (1u32, 4u32),
         9u64 => (1u32, JEI_CONFIG_MAX_ROWS_UNLIMITED.to_u32()),
         10u64 => (JEI_CONFIG_MIN_COLS.to_u32(), JEI_CONFIG_MAX_COLS.to_u32()),
@@ -7939,7 +7939,11 @@ priv fn jhk_build_sdk_recipe_modal_view(
     let view: JeiSdkRecipeModalView = JeiSdkRecipeModalView.from_legacy(st.recipe_modal)
     view.width = cfg.recipe_gui_width.to_f32()
     view.height = cfg.recipe_gui_height.to_f32()
-    view.max_columns = if cfg.max_recipe_gui_cols >= 2i32 { 2u32 } else { 1u32 }
+    view.max_columns = if cfg.max_recipe_gui_cols > 0i32 {
+        jsdk_clamp_recipe_cols(cfg.max_recipe_gui_cols.to_u32())
+    } else {
+        1u32
+    }
     view.center_search = cfg.center_search
     view.sort_bookmarks_first = sort_bookmarks_first
     view.sort_craftable_first = sort_craftable_first
