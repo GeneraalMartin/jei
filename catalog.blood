@@ -93,6 +93,14 @@ pub struct JeiCatalog {
     pub durabilities: Vec<u32>
     /// Creative menu ordering ordinal column (`CreativeMenu` sort stage), parallel to `entries`.
     pub creative_orders: Vec<u32>
+    /// Recipe key of a potion or enchanted book variant (`minecraft:enchanted_book/sharpness/3`)
+    /// to the `IngredientUid` of its catalog entry. Recipes only know the recipe key.
+    pub variant_uids: Map<u64, IngredientUid>
+    /// The reverse of `variant_uids`, by `IngredientUid.storage_key`.
+    pub variant_keys: Map<u64, u64>
+    /// Recipe key of an enchanted item (`minecraft:diamond_sword/sharpness/3`) to its enchantment
+    /// index and level (`index << 8 | level`). These items have no catalog entry.
+    pub enchanted_gear: Map<u64, u32>
     /// `true` once `JeiCatalog.build` reflects every entry currently in `entries`.
     pub built: bool
 }
@@ -121,6 +129,9 @@ pub fn JeiCatalog.new() -> JeiCatalog {
         armors: Vec.new<u16>()
         durabilities: Vec.new<u32>()
         creative_orders: Vec.new<u32>()
+        variant_uids: Map.new<u64, IngredientUid>()
+        variant_keys: Map.new<u64, u64>()
+        enchanted_gear: Map.new<u64, u32>()
         built: true
     }
 }
@@ -144,6 +155,9 @@ pub fn JeiCatalog.with_capacity(cap: u64) -> JeiCatalog {
         armors: Vec.with_capacity<u16>(cap)
         durabilities: Vec.with_capacity<u32>(cap)
         creative_orders: Vec.with_capacity<u32>(cap)
+        variant_uids: Map.new<u64, IngredientUid>()
+        variant_keys: Map.new<u64, u64>()
+        enchanted_gear: Map.new<u64, u32>()
         built: true
     }
 }
@@ -451,6 +465,36 @@ pub fn JeiCatalog.find_by_key(cat: JeiCatalog, key: u64) -> Option<u32> {
     JeiCatalog.find_by_uid(cat, IngredientUid.item(key, component.META_ID_EMPTY))
 }
 
+/// Links the recipe key `recipe_key` to the potion or enchanted book variant `uid`.
+pub fn JeiCatalog.link_variant(mut cat: JeiCatalog, recipe_key: u64, uid: IngredientUid) {
+    let canon: IngredientUid = IngredientUid.canonical(uid)
+    cat.variant_uids.insert(recipe_key, canon)
+    cat.variant_keys.insert(IngredientUid.storage_key(canon), recipe_key)
+}
+
+/// Looks up the catalog index for recipe key `key`: a plain item, or a linked variant.
+pub fn JeiCatalog.find_by_recipe_key(cat: JeiCatalog, key: u64) -> Option<u32> {
+    if JeiCatalog.find_by_key(cat, key) is .Some(i) {
+        return .Some(i)
+    }
+    match cat.variant_uids.lookup(key) {
+        .Some(uid) => JeiCatalog.find_by_uid(cat, uid),
+        .None => .None,
+    }
+}
+
+/// Returns the key that recipes use for item `key` with subtype `meta_id`, or `key` itself when
+/// the item is not a linked variant.
+pub fn JeiCatalog.recipe_key(cat: JeiCatalog, key: u64, meta_id: u32) -> u64 {
+    if key == 0u64 || meta_id == component.META_ID_EMPTY {
+        return key
+    }
+    match cat.variant_keys.lookup(IngredientUid.storage_key(IngredientUid.item(key, meta_id))) {
+        .Some(k) => k,
+        .None => key,
+    }
+}
+
 /// Returns the canonical human-readable mod display name for namespace `mod_id`
 /// (for example `"enderio"` -> `"Ender IO"`, `"refinedstorage"` -> `"Refined Storage"`).
 pub fn jei_canonical_mod_name(mod_id: str) -> str {
@@ -638,6 +682,9 @@ pub fn JeiCatalog.deduplicate_by_uid(mut cat: JeiCatalog) -> Vec<u32> {
         ri += 1u64
     }
     out.built = false
+    out.variant_uids = move cat.variant_uids
+    out.variant_keys = move cat.variant_keys
+    out.enchanted_gear = move cat.enchanted_gear
     cat = move out
     kept
 }
@@ -699,6 +746,9 @@ priv fn jcat_reorder_catalog(mut cat: JeiCatalog, order: [u32]) {
         oi += 1u64
     }
     out.built = false
+    out.variant_uids = move cat.variant_uids
+    out.variant_keys = move cat.variant_keys
+    out.enchanted_gear = move cat.enchanted_gear
     cat = move out
 }
 
