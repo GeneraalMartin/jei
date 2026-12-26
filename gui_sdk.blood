@@ -341,7 +341,8 @@ pub struct JeiSdkOverlayView {
     pub edit_mode: bool
     /// When `true`, cheat mode is active (wrench icon highlights and clicks emit `CheatItem`).
     pub cheat_mode: bool
-    /// Optional parallel `0xRRGGBBAA` edit-mode hidden tint (`0` = visible, red = item, orange = wildcard).
+    /// Optional parallel `0xRRGGBBAA` tint of hidden ingredients (`0` = visible, red = item, orange = wildcard).
+    /// Leave it empty to draw no tints.
     pub edit_hidden_rgba: Vec<u32>
     /// Additional exclusion rectangles (container, potion effects, recipe book, toasts)
     /// merged with `marrow.Ui.exclusions`.
@@ -1895,7 +1896,7 @@ priv fn jsdk_render_ingredient_overlay_inner(
                 let (sact, shov): (marrow.SlotAction, bool) = jsdk_draw_slot(
                     th, "jei.overlay.slot.${rel}", ov_slot_bg, false, iv, sr, ir,
                 )
-                if view.edit_mode && li < view.edit_hidden_rgba.len() {
+                if li < view.edit_hidden_rgba.len() {
                     let hcol: u32 = view.edit_hidden_rgba[li]
                     if (hcol & 0xFFu32) != 0u32 {
                         jsdk_fill_rect(ir, hcol)

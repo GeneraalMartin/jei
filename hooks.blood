@@ -123,6 +123,9 @@ pub const JEI_CFG_DRAG_REARRANGE: str = "jei.drag_to_rearrange"
 /// `marrow.Save` config key enabling `LookupHistoryOverlay` (`"1"` or `"0"`).
 pub const JEI_CFG_LOOKUP_HISTORY: str = "jei.lookup_history_enabled"
 
+/// `marrow.Save` config key showing hidden ingredients outside edit mode (`"1"` or `"0"`).
+pub const JEI_CFG_SHOW_HIDDEN: str = "jei.show_hidden_items"
+
 /// `marrow.Save` config key centering the search bar beneath open containers (`"1"` or `"0"`).
 pub const JEI_CFG_CENTER_SEARCH: str = "jei.center_search"
 
@@ -1523,6 +1526,7 @@ priv fn jhk_save_config_cfg(cfg: JeiConfig) needs { marrow.Save } {
     marrow.Save.cfg_set(JEI_CFG_BOOKMARK_AS_RECIPE, if cfg.bookmark_output_as_recipe { "1" } else { "0" })
     marrow.Save.cfg_set(JEI_CFG_DRAG_REARRANGE, if cfg.drag_to_rearrange { "1" } else { "0" })
     marrow.Save.cfg_set(JEI_CFG_LOOKUP_HISTORY, if cfg.lookup_history_enabled { "1" } else { "0" })
+    marrow.Save.cfg_set(JEI_CFG_SHOW_HIDDEN, if cfg.show_hidden_ingredients { "1" } else { "0" })
     marrow.Save.cfg_set(JEI_CFG_CENTER_SEARCH, if cfg.center_search { "1" } else { "0" })
     let rid_v: u32 = SearchPrefixMode.to_u32(cfg.resource_id_search)
     marrow.Save.cfg_set(JEI_CFG_RESOURCE_ID_SEARCH, if rid_v == 0u32 { "0" } else if rid_v == 1u32 { "1" } else { "2" })
@@ -1583,6 +1587,16 @@ priv fn jhk_load_config_cfg(mut box_val: JhkLiveBox) needs { marrow.Save } {
         box_val.config.lookup_history_enabled = true
     } else if lh == "0" {
         box_val.config.lookup_history_enabled = false
+    }
+    let sh: str = marrow.Save.cfg_get(JEI_CFG_SHOW_HIDDEN, "")
+    if sh == "1" {
+        box_val.config.show_hidden_ingredients = true
+    } else if sh == "0" {
+        box_val.config.show_hidden_ingredients = false
+    }
+    if box_val.state.show_hidden != box_val.config.show_hidden_ingredients {
+        box_val.state.show_hidden = box_val.config.show_hidden_ingredients
+        box_val.rows_dirty = true
     }
     let cs: str = marrow.Save.cfg_get(JEI_CFG_CENTER_SEARCH, "")
     if cs == "1" {
@@ -4652,6 +4666,7 @@ priv fn jhk_apply_config_to_state(mut box_val: JhkLiveBox) -> bool needs { marro
     let prev_dark: bool = box_val.state.dark
     box_val.state.dark = box_val.config.dark_theme
     set_utility_visible(mut box_val.state, box_val.config.utility_visible)
+    set_show_hidden(mut box_val.state, box_val.config.show_hidden_ingredients)
     box_val.state.state.right_max_w = jhk_overlay_width(box_val.config)
     box_val.sort_bookmarks_first = box_val.config.recipe_sort_bookmarks
     box_val.sort_craftable_first = box_val.config.recipe_sort_craftable
@@ -7215,9 +7230,10 @@ priv fn jhk_build_sdk_overlay_view(
     let item_ids: Vec<str> = Vec.with_capacity<str>(span)
     let item_meta: Vec<u64> = Vec.with_capacity<u64>(span)
     let item_fluid: Vec<bool> = Vec.with_capacity<bool>(span)
-    let edit_tints: Vec<u32> = if st.edit_mode { Vec.with_capacity<u32>(span) } else { Vec.new<u32>() }
+    let show_tints: bool = st.edit_mode || st.show_hidden
+    let edit_tints: Vec<u32> = if show_tints { Vec.with_capacity<u32>(span) } else { Vec.new<u32>() }
     let tag_buf: Vec<u64> = Vec.new<u64>()
-    let check_edit_tags: bool = st.edit_mode && st.subsets.hidden_tags.len() > 0u64
+    let check_edit_tags: bool = show_tints && st.subsets.hidden_tags.len() > 0u64
     let cn: u64 = st.catalog.entries.len()
     let gn: u64 = st.collapses.groups.len()
     let i: u64 = lo
@@ -7271,7 +7287,7 @@ priv fn jhk_build_sdk_overlay_view(
         } else {
             false
         }
-        if st.edit_mode {
+        if show_tints {
             let tint: u32 = if SubsetStore.is_key_hidden(st.subsets, row.key) {
                 jei_gui_color_rgba(.EditModeHiddenIngredientOverlay)
             } else if eu < cn && SubsetStore.is_mod_hidden(st.subsets, hash_mod_id(st.catalog.entries[eu].mod_id)) {

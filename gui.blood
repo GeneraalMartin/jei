@@ -2398,7 +2398,7 @@ pub fn render_ingredient_overlay(
                         jg_patch_last_node(mut ctx, prev_n, view.items[vi].label, true, false, false)
                     }
 
-                    if view.edit_mode && vi < view.edit_hidden_rgba.len() {
+                    if vi < view.edit_hidden_rgba.len() {
                         let htint: u32 = view.edit_hidden_rgba[vi]
                         if htint != 0u32 {
                             jg_fill(mut ctx, cell_mr.x, cell_mr.y, cell_mr.w, cell_mr.h, htint)
