@@ -464,20 +464,20 @@ test "jvst_synthesize_vanilla_subtypes_counts_uniqueness_and_keys" {
 
     let added: u32 = jei_synthesize_vanilla_subtypes(mut cat, mut intern)
     assert added == JEI_VSUB_TOTAL.to_u32()
-    assert added == 380u32
+    assert added == 392u32
     assert added > 300u32
     assert component.ComponentInternTable.len(intern) == JEI_VSUB_UNIQUE_PATCHES
-    assert component.ComponentInternTable.len(intern) == 245u64
-    assert JeiCatalog.len(cat) == 384u32
+    assert component.ComponentInternTable.len(intern) == 251u64
+    assert JeiCatalog.len(cat) == 396u32
 
     JeiCatalog.build(mut cat)
-    assert cat.uid_sorted.len() == 384u64
+    assert cat.uid_sorted.len() == 396u64
 
-    // Zero duplicate storage_keys and zero duplicate display_names across all 384 entries.
-    let skeys: Vec<u64> = Vec.with_capacity<u64>(384u64)
-    let names: Vec<str> = Vec.with_capacity<str>(384u64)
+    // Zero duplicate storage_keys and zero duplicate display_names across all 396 entries.
+    let skeys: Vec<u64> = Vec.with_capacity<u64>(396u64)
+    let names: Vec<str> = Vec.with_capacity<str>(396u64)
     let i: u64 = 0u64
-    while i < 384u64 {
+    while i < 396u64 {
         let u: IngredientUid = cat.uids[i]
         assert u.kind == ING_KIND_ITEM
         assert u.id_hash != 0u64
@@ -495,14 +495,14 @@ test "jvst_synthesize_vanilla_subtypes_counts_uniqueness_and_keys" {
     assert !jvst_u64_has_dups(skeys.view_of())
     assert !jvst_str_has_dups(names.view_of())
 
-    // All 45 potions have 45 distinct meta_ids, shared across splash/lingering/tipped_arrow (refcount 4).
-    let pot_metas: Vec<u32> = Vec.with_capacity<u32>(45u64)
+    // All 47 potions have 47 distinct meta_ids, shared across splash/lingering/tipped_arrow (refcount 4).
+    let pot_metas: Vec<u32> = Vec.with_capacity<u32>(47u64)
     let pi: u64 = 0u64
-    while pi < 45u64 {
+    while pi < 47u64 {
         let m0: u32 = cat.uids[4u64 + pi].meta_id
-        let m1: u32 = cat.uids[4u64 + 45u64 + pi].meta_id
-        let m2: u32 = cat.uids[4u64 + 90u64 + pi].meta_id
-        let m3: u32 = cat.uids[4u64 + 135u64 + pi].meta_id
+        let m1: u32 = cat.uids[4u64 + 47u64 + pi].meta_id
+        let m2: u32 = cat.uids[4u64 + 94u64 + pi].meta_id
+        let m3: u32 = cat.uids[4u64 + 141u64 + pi].meta_id
         assert m0 == m1
         assert m1 == m2
         assert m2 == m3
@@ -512,13 +512,13 @@ test "jvst_synthesize_vanilla_subtypes_counts_uniqueness_and_keys" {
     }
     assert !jvst_u32_has_dups(pot_metas.view_of())
 
-    // All 125 enchanted book levels have 125 distinct meta_ids and decode back via component API.
-    let book_metas: Vec<u32> = Vec.with_capacity<u32>(125u64)
+    // All 128 enchanted book levels have 128 distinct meta_ids and decode back via component API.
+    let book_metas: Vec<u32> = Vec.with_capacity<u32>(128u64)
     let bi: u64 = 0u64
     let expected_ei: u64 = 0u64
     let expected_lvl: u8 = 1u8
-    while bi < 125u64 {
-        let bm: u32 = cat.uids[4u64 + 180u64 + bi].meta_id
+    while bi < 128u64 {
+        let bm: u32 = cat.uids[4u64 + 188u64 + bi].meta_id
         assert component.ComponentInternTable.refcount(intern, bm) == 1u32
         let .Some(patch) = component.ComponentInternTable.lookup_patch(intern, bm) else {
             assert false
@@ -545,12 +545,12 @@ test "jvst_synthesize_vanilla_subtypes_counts_uniqueness_and_keys" {
         }
         bi += 1u64
     }
-    assert expected_ei == 42u64
+    assert expected_ei == 43u64
     assert !jvst_u32_has_dups(book_metas.view_of())
 
     // Every interned entry in `intern` is valid canonical MCP1 bytes.
     let live_ids: Vec<u32> = component.ComponentInternTable.iter_ids_sorted(intern)
-    assert live_ids.len() == 245u64
+    assert live_ids.len() == 251u64
     let li: u64 = 0u64
     while li < live_ids.len() {
         let .Some(raw_mcp) = component.ComponentInternTable.lookup_by_id(intern, live_ids[li]) else {
@@ -565,7 +565,7 @@ test "jvst_synthesize_vanilla_subtypes_counts_uniqueness_and_keys" {
 test "jvst_synthesize_vanilla_subtypes_display_names_and_mcp1_payloads" {
     let cat: JeiCatalog = JeiCatalog.new()
     let intern: component.ComponentInternTable = component.ComponentInternTable.new()
-    assert jei_synthesize_vanilla_subtypes(mut cat, mut intern) == 380u32
+    assert jei_synthesize_vanilla_subtypes(mut cat, mut intern) == 392u32
 
     let expected_names: [str; 30] = [
         "Water Bottle",
@@ -708,7 +708,7 @@ test "jvst_synthesize_vanilla_subtypes_display_names_and_mcp1_payloads" {
     let want_pt: Vec<u8> = jvs_nbt_entity_variant("minecraft:painting", "minecraft:kebab")
     assert std.bytes.eq(pl_pt, want_pt.view_of())
 
-    // Every one of the 14 canonical suspicious stew flower recipes maps to one of the 9 unique stew effects.
+    // Every one of the 17 canonical suspicious stew flower recipes maps to one of the 10 unique stew effects.
     let stew_recipes: Vec<JeiSyntheticRecipe> = make_vanilla_suspicious_stew_recipes(1u32)
     assert stew_recipes.len() == JEI_VANILLA_STEW_COUNT
     let ri: u64 = 0u64

@@ -2825,7 +2825,7 @@ priv fn jhk_collect_vanilla_item_names(
     let ordered: Vec<(u64, str)> = Vec.with_capacity<(u64, str)>(512u64)
 
     // Core vanilla items placed first so page 1 shows iconic items (starting with `bone_meal`,
-    // which has 101 composting recipes immediately available via `ShowRecipes`).
+    // which has 122 composting recipes immediately available via `ShowRecipes`).
     let core: [str; 80] = [
         "bone_meal", "crafting_table", "furnace", "blast_furnace", "smoker",
         "campfire", "brewing_stand", "smithing_table", "anvil", "grindstone",
@@ -2866,7 +2866,7 @@ priv fn jhk_collect_vanilla_item_names(
         di += 1u64
     }
 
-    // Extract every named item directly from the 1,320 deterministic vanilla synthetic recipes.
+    // Extract every named item directly from the 1,530 deterministic vanilla synthetic recipes.
     let ri: u64 = 0u64
     while ri < synth.len() {
         let rid: str = synth[ri].recipe_id
@@ -3652,7 +3652,7 @@ priv fn jhk_populate_from_v2(
         let _: u32 = jei_load_mtag(mut st, clot_mcnt.view_of(), JHK_COMMON_TAG_NAMES)
     }
 
-    // 6. Recipes: 1,320 vanilla synthetic recipes + host-exported vanilla `MRC2` + merged `.clot` section 11 + asset/S2C `MRC2`.
+    // 6. Recipes: 1,530 vanilla synthetic recipes + host-exported vanilla `MRC2` + merged `.clot` section 11 + asset/S2C `MRC2`.
     jhk_clear_loaded_recipes(mut st)
     let _: Result<u32, craft.MrcpError> = load_vanilla_synthetic_recipes(mut st)
 

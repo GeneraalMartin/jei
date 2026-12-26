@@ -1,6 +1,6 @@
 namespace jei
 
-// Clean-room Minecraft 1.21.1 dynamic vanilla recipe synthesizers for JEI.
+// Clean-room Minecraft 26.4.1 dynamic vanilla recipe synthesizers for JEI.
 //
 // Vanilla datapack `MRC2` graphs omit hardcoded runtime recipes that have no
 // JSON definition in `data/minecraft/recipe/`: furnace fuel burn times,
@@ -25,50 +25,50 @@ pub const JEI_BREWING_DURATION_TICKS: u32 = 400u32
 /// Number of canonical Minecraft dye and banner colors (`16`).
 pub const JEI_VANILLA_DYE_COUNT: u64 = 16u64
 
-/// Number of canonical brewable Minecraft 1.21.1 potion types (`45`, including `water` through `infested`).
-pub const JEI_VANILLA_POTION_COUNT: u64 = 45u64
+/// Number of canonical brewable Minecraft 26.4.1 potion types (`47`, including `water` through `long_freezing`).
+pub const JEI_VANILLA_POTION_COUNT: u64 = 47u64
 
 /// Number of potion container variants (`potion`, `splash_potion`, `lingering_potion`).
 pub const JEI_VANILLA_POTION_CONTAINER_COUNT: u64 = 3u64
 
-/// Number of canonical Minecraft 1.21.1 enchantments (`42`, including 2 curses).
-pub const JEI_VANILLA_ENCHANTMENT_COUNT: u64 = 42u64
+/// Number of canonical Minecraft 26.4.1 enchantments (`43`, including 2 curses).
+pub const JEI_VANILLA_ENCHANTMENT_COUNT: u64 = 43u64
 
-/// Number of canonical Minecraft 1.21.1 furnace fuel items emitted by `make_vanilla_fuel_recipes` (`248`).
-pub const JEI_VANILLA_FUEL_COUNT: u64 = 248u64
+/// Number of canonical Minecraft 26.4.1 furnace fuel items emitted by `make_vanilla_fuel_recipes` (`347`).
+pub const JEI_VANILLA_FUEL_COUNT: u64 = 347u64
 
-/// Number of canonical Minecraft 1.21.1 compostable items emitted by `make_vanilla_composting_recipes` (`101`).
-pub const JEI_VANILLA_COMPOST_COUNT: u64 = 101u64
+/// Number of canonical Minecraft 26.4.1 compostable items emitted by `make_vanilla_composting_recipes` (`122`).
+pub const JEI_VANILLA_COMPOST_COUNT: u64 = 122u64
 
-/// Number of canonical Minecraft 1.21.1 brewing recipes (`58 * 3` potion mixes + `45 * 2` container mixes = `264`).
-pub const JEI_VANILLA_BREWING_COUNT: u64 = 264u64
+/// Number of canonical Minecraft 26.4.1 brewing recipes (`66 * 3` potion mixes + `47 * 2` container mixes = `292`).
+pub const JEI_VANILLA_BREWING_COUNT: u64 = 292u64
 
-/// Number of canonical Minecraft 1.21.1 suspicious stew flower recipes (`14`).
-pub const JEI_VANILLA_STEW_COUNT: u64 = 14u64
+/// Number of canonical Minecraft 26.4.1 suspicious stew flower recipes (`17`).
+pub const JEI_VANILLA_STEW_COUNT: u64 = 17u64
 
-/// Number of canonical Minecraft 1.21.1 firework rocket recipes (`3` plain + `3` with star = `6`).
+/// Number of canonical Minecraft 26.4.1 firework rocket recipes (`3` plain + `3` with star = `6`).
 pub const JEI_VANILLA_FIREWORK_ROCKET_COUNT: u64 = 6u64
 
-/// Number of canonical Minecraft 1.21.1 anvil recipes (`59` unit repair + `68` self-combine + `83` book merge + `125` book apply = `335`).
-pub const JEI_VANILLA_ANVIL_COUNT: u64 = 335u64
+/// Number of canonical Minecraft 26.4.1 anvil recipes (`75` unit repair + `84` self-combine + `85` book merge + `128` book apply = `372`).
+pub const JEI_VANILLA_ANVIL_COUNT: u64 = 372u64
 
-/// Number of canonical Minecraft 1.21.1 grindstone recipes (`123` book disenchant + `40` item disenchant + `68` repair = `231`).
-pub const JEI_VANILLA_GRINDSTONE_COUNT: u64 = 231u64
+/// Number of canonical Minecraft 26.4.1 grindstone recipes (`126` book disenchant + `41` item disenchant + `84` repair = `251`).
+pub const JEI_VANILLA_GRINDSTONE_COUNT: u64 = 251u64
 
-/// Number of canonical Minecraft 1.21.1 firework star recipes (`16` color + `10` shape + `2` effect + `16` fade = `44`).
+/// Number of canonical Minecraft 26.4.1 firework star recipes (`16` color + `10` shape + `2` effect + `16` fade = `44`).
 pub const JEI_VANILLA_FIREWORK_STAR_COUNT: u64 = 44u64
 
-/// Total number of canonical Minecraft 1.21.1 synthetic recipes emitted by `make_all_vanilla_recipes` (`1,320`).
-pub const JEI_VANILLA_ALL_COUNT: u64 = 1320u64
+/// Total number of canonical Minecraft 26.4.1 synthetic recipes emitted by `make_all_vanilla_recipes` (`1,530`).
+pub const JEI_VANILLA_ALL_COUNT: u64 = 1530u64
 
 /// Sentinel brewing step distance for an unreachable or unknown potion node.
 priv const JVM_DIST_INF: u8 = 255u8
 
-/// Total nodes in the `(container, potion)` brewing BFS graph (`3 * 45 = 135`).
+/// Total nodes in the `(container, potion)` brewing BFS graph (`3 * 47 = 141`).
 priv const JVM_BREWING_NODE_COUNT: u64 = JEI_VANILLA_POTION_CONTAINER_COUNT * JEI_VANILLA_POTION_COUNT
 
-/// Number of base potion-to-potion mix edges (`11 + 15 + 13 + 9 + 10 = 58`).
-priv const JVM_BREWING_BASE_MIX_COUNT: u64 = 58u64
+/// Number of base potion-to-potion mix edges (`16 + 16 + 14 + 9 + 11 = 66`).
+priv const JVM_BREWING_BASE_MIX_COUNT: u64 = 66u64
 
 /// Canonical Minecraft 16 dye/banner color names in registry order.
 pub const JEI_VANILLA_DYE_COLORS: [str; 16] = [
@@ -78,8 +78,8 @@ pub const JEI_VANILLA_DYE_COLORS: [str; 16] = [
     "brown", "green", "red", "black",
 ]
 
-/// Canonical Minecraft 1.21.1 potion identifiers in stable BFS table order.
-pub const JEI_VANILLA_POTIONS: [str; 45] = [
+/// Canonical Minecraft 26.4.1 potion identifiers in stable BFS table order.
+pub const JEI_VANILLA_POTIONS: [str; 47] = [
     "water", "mundane", "thick", "awkward",
     "night_vision", "long_night_vision",
     "invisibility", "long_invisibility",
@@ -97,26 +97,29 @@ pub const JEI_VANILLA_POTIONS: [str; 45] = [
     "weakness", "long_weakness",
     "slow_falling", "long_slow_falling",
     "wind_charged", "weaving", "oozing", "infested",
+    "freezing", "long_freezing",
 ]
 
-priv const JVM_OVERWORLD_LOGS: [str; 8] = [
+priv const JVM_OVERWORLD_LOGS: [str; 10] = [
     "oak", "spruce", "birch", "jungle",
     "acacia", "dark_oak", "mangrove", "cherry",
+    "pale_oak", "poplar",
 ]
 
-priv const JVM_OVERWORLD_WOODS: [str; 9] = [
+priv const JVM_OVERWORLD_WOODS: [str; 11] = [
     "oak", "spruce", "birch", "jungle",
     "acacia", "dark_oak", "mangrove", "cherry",
-    "bamboo",
+    "pale_oak", "poplar", "bamboo",
 ]
 
-priv const JVM_SAPLINGS: [str; 8] = [
+priv const JVM_SAPLINGS: [str; 10] = [
     "oak_sapling", "spruce_sapling", "birch_sapling", "jungle_sapling",
     "acacia_sapling", "dark_oak_sapling", "mangrove_propagule", "cherry_sapling",
+    "pale_oak_sapling", "poplar_sapling",
 ]
 
-priv const JVM_TOOL_SUFFIXES: [str; 5] = [
-    "sword", "pickaxe", "axe", "shovel", "hoe",
+priv const JVM_TOOL_SUFFIXES: [str; 6] = [
+    "sword", "pickaxe", "axe", "shovel", "hoe", "spear",
 ]
 
 priv const JVM_ARMOR_SUFFIXES: [str; 4] = [
@@ -208,7 +211,7 @@ pub struct JeiSyntheticRecipe {
     pub note: str
 }
 
-/// Static numeric specification of one canonical vanilla Minecraft 1.21.1 enchantment.
+/// Static numeric specification of one canonical vanilla Minecraft 26.4.1 enchantment.
 @derive(Copy, Eq)
 priv struct JvmEnchantNums {
     pub max_level: u8
@@ -396,7 +399,7 @@ priv fn jvm_append_all(mut dst: Vec<JeiSyntheticRecipe>, move src: Vec<JeiSynthe
 }
 
 // ---------------------------------------------------------------------------
-// 1. Exact Minecraft 1.21.1 XP / cost formulas
+// 1. Exact Minecraft 26.4.1 XP / cost formulas
 // ---------------------------------------------------------------------------
 
 /// Computes exact vanilla anvil XP level cost for repairing with `units` material items
@@ -413,7 +416,7 @@ pub fn anvil_self_combine_xp_cost(prior_work_penalty: u16) -> u16 {
     if sum > 0xFFFFu32 { 0xFFFFu16 } else { sum.to_u16() }
 }
 
-/// Computes exact vanilla Minecraft 1.21.1 anvil XP level cost when applying an enchanted
+/// Computes exact vanilla Minecraft 26.4.1 anvil XP level cost when applying an enchanted
 /// book (`max(1, anvil_cost / 2) * level + prior_work_penalty`).
 pub fn anvil_book_combine_xp_cost(anvil_cost: u16, level: u8, prior_work_penalty: u16) -> u16 {
     let half: u32 = anvil_cost.to_u32() / 2u32
@@ -422,7 +425,7 @@ pub fn anvil_book_combine_xp_cost(anvil_cost: u16, level: u8, prior_work_penalty
     if sum > 0xFFFFu32 { 0xFFFFu16 } else { sum.to_u16() }
 }
 
-/// Computes exact vanilla Minecraft 1.21.1 anvil XP level cost when transferring an
+/// Computes exact vanilla Minecraft 26.4.1 anvil XP level cost when transferring an
 /// enchantment from a matching tool or armor item (`anvil_cost * level + prior_work_penalty`).
 pub fn anvil_item_combine_xp_cost(anvil_cost: u16, level: u8, prior_work_penalty: u16) -> u16 {
     let sum: u32 = anvil_cost.to_u32() * level.to_u32() + prior_work_penalty.to_u32()
@@ -503,14 +506,14 @@ priv fn jvm_populate_fuels(
     // High-energy fuels (6).
     id = jvm_push_fuel(mut out, mut entries, id, "lava_bucket", 20000u32, bucket, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "coal_block", 16000u32, 0u64, emit_recipes)
-    id = jvm_push_fuel(mut out, mut entries, id, "dried_kelp_block", 4000u32, 0u64, emit_recipes)
+    id = jvm_push_fuel(mut out, mut entries, id, "dried_kelp_block", 4001u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "blaze_rod", 2400u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "coal", 1600u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "charcoal", 1600u32, 0u64, emit_recipes)
 
-    // Boats and rafts (18; 1200 ticks = 6 items).
+    // Boats and rafts (22; 1200 ticks = 6 items).
     let i: u64 = 0u64
-    while i < 8u64 {
+    while i < 10u64 {
         let w: str = JVM_OVERWORLD_LOGS[i]
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_boat"), 1200u32, 0u64, emit_recipes)
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_chest_boat"), 1200u32, 0u64, emit_recipes)
@@ -519,9 +522,9 @@ priv fn jvm_populate_fuels(
     id = jvm_push_fuel(mut out, mut entries, id, "bamboo_raft", 1200u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "bamboo_chest_raft", 1200u32, 0u64, emit_recipes)
 
-    // Overworld flammable logs and woods (32; crimson/warped excluded).
+    // Overworld flammable logs and woods (40; crimson/warped excluded).
     i = 0u64
-    while i < 8u64 {
+    while i < 10u64 {
         let w: str = JVM_OVERWORLD_LOGS[i]
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_log"), 300u32, 0u64, emit_recipes)
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_wood"), 300u32, 0u64, emit_recipes)
@@ -537,9 +540,9 @@ priv fn jvm_populate_fuels(
     id = jvm_push_fuel(mut out, mut entries, id, "bamboo_mosaic_stairs", 300u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "bamboo_mosaic_slab", 150u32, 0u64, emit_recipes)
 
-    // Overworld + bamboo wood-set blocks (9 * 11 = 99).
+    // Overworld + bamboo wood-set blocks (11 * 12 = 132).
     i = 0u64
-    while i < 9u64 {
+    while i < 11u64 {
         let w: str = JVM_OVERWORLD_WOODS[i]
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_hanging_sign"), 800u32, 0u64, emit_recipes)
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_planks"), 300u32, 0u64, emit_recipes)
@@ -552,6 +555,7 @@ priv fn jvm_populate_fuels(
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_door"), 200u32, 0u64, emit_recipes)
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_slab"), 150u32, 0u64, emit_recipes)
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_button"), 100u32, 0u64, emit_recipes)
+        id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(w, "_shelf"), 300u32, 0u64, emit_recipes)
         i += 1u64
     }
 
@@ -568,34 +572,40 @@ priv fn jvm_populate_fuels(
         i += 1u64
     }
 
-    // Wooden tools (5; 200 ticks = 1 item).
+    // Wooden tools (6; 200 ticks = 1 item).
     i = 0u64
-    while i < 5u64 {
+    while i < 6u64 {
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2("wooden_", JVM_TOOL_SUFFIXES[i]), 200u32, 0u64, emit_recipes)
         i += 1u64
     }
 
-    // Colored banners (300), wool (100), and carpets (67) (48).
+    // Colored banners (300), wool and wool stairs (100), carpets (67), and wool slabs and cushions (50) (96).
     i = 0u64
     while i < 16u64 {
         let c: str = JEI_VANILLA_DYE_COLORS[i]
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(c, "_banner"), 300u32, 0u64, emit_recipes)
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(c, "_wool"), 100u32, 0u64, emit_recipes)
         id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(c, "_carpet"), 67u32, 0u64, emit_recipes)
+        id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(c, "_wool_stairs"), 100u32, 0u64, emit_recipes)
+        id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(c, "_wool_slab"), 50u32, 0u64, emit_recipes)
+        id = jvm_push_fuel(mut out, mut entries, id, jvm_join2(c, "_cushion"), 50u32, 0u64, emit_recipes)
         i += 1u64
     }
 
-    // Saplings (8; 100 ticks).
+    // Saplings (10; 100 ticks).
     i = 0u64
-    while i < 8u64 {
+    while i < 10u64 {
         id = jvm_push_fuel(mut out, mut entries, id, JVM_SAPLINGS[i], 100u32, 0u64, emit_recipes)
         i += 1u64
     }
 
-    // Small 100-tick and 50-tick fuels (7).
+    // Small 100-tick and 50-tick fuels (10).
     id = jvm_push_fuel(mut out, mut entries, id, "stick", 100u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "bowl", 100u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "dead_bush", 100u32, 0u64, emit_recipes)
+    id = jvm_push_fuel(mut out, mut entries, id, "leaf_litter", 100u32, 0u64, emit_recipes)
+    id = jvm_push_fuel(mut out, mut entries, id, "short_dry_grass", 100u32, 0u64, emit_recipes)
+    id = jvm_push_fuel(mut out, mut entries, id, "tall_dry_grass", 100u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "azalea", 100u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "flowering_azalea", 100u32, 0u64, emit_recipes)
     id = jvm_push_fuel(mut out, mut entries, id, "bamboo", 50u32, 0u64, emit_recipes)
@@ -603,7 +613,7 @@ priv fn jvm_populate_fuels(
     id
 }
 
-/// Returns all 248 canonical Minecraft 1.21.1 furnace fuels as compact `FuelEntry` records.
+/// Returns all 347 canonical Minecraft 26.4.1 furnace fuels as compact `FuelEntry` records.
 pub fn make_vanilla_fuel_entries() -> Vec<FuelEntry> {
     let dummy: Vec<JeiSyntheticRecipe> = Vec.new<JeiSyntheticRecipe>()
     let entries: Vec<FuelEntry> = Vec.with_capacity<FuelEntry>(JEI_VANILLA_FUEL_COUNT)
@@ -611,7 +621,7 @@ pub fn make_vanilla_fuel_entries() -> Vec<FuelEntry> {
     entries
 }
 
-/// Synthesizes all 248 canonical Minecraft 1.21.1 `minecraft:fuel` recipes starting at `start_id`.
+/// Synthesizes all 347 canonical Minecraft 26.4.1 `minecraft:fuel` recipes starting at `start_id`.
 ///
 /// Includes exact burn ticks, `items_smelted_x100`, `remaining_item` (`minecraft:bucket` for
 /// `minecraft:lava_bucket`), and formatted `fuel_burn_summary` notes.
@@ -672,13 +682,13 @@ priv fn jvm_push_compost_tier(
     id
 }
 
-/// Synthesizes all 101 canonical Minecraft 1.21.1 `minecraft:composting` recipes across all
+/// Synthesizes all 122 canonical Minecraft 26.4.1 `minecraft:composting` recipes across all
 /// five probability tiers (`30%`, `50%`, `65%`, `85%`, `100%`) starting at `start_id`.
 pub fn make_vanilla_composting_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
     let out: Vec<JeiSyntheticRecipe> = Vec.with_capacity<JeiSyntheticRecipe>(JEI_VANILLA_COMPOST_COUNT)
     let id: u32 = start_id
 
-    let tier30: [str; 34] = [
+    let tier30: [str; 50] = [
         "oak_leaves", "spruce_leaves", "birch_leaves", "jungle_leaves",
         "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "cherry_leaves", "azalea_leaves",
         "oak_sapling", "spruce_sapling", "birch_sapling", "jungle_sapling",
@@ -687,13 +697,17 @@ pub fn make_vanilla_composting_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe>
         "melon_seeds", "pumpkin_seeds", "seagrass", "sweet_berries",
         "glow_berries", "wheat_seeds", "moss_carpet", "small_dripleaf",
         "hanging_roots", "mangrove_roots", "torchflower_seeds", "pitcher_pod", "pink_petals",
+        "pale_oak_leaves", "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves",
+        "pale_oak_sapling", "poplar_sapling", "pale_moss_carpet", "pale_hanging_moss",
+        "leaf_litter", "wildflowers", "bush", "firefly_bush",
+        "cactus_flower", "short_dry_grass", "tall_dry_grass", "red_shrub",
     ]
     let tier50: [str; 11] = [
         "dried_kelp_block", "tall_grass", "flowering_azalea_leaves", "cactus",
         "sugar_cane", "vine", "nether_sprouts", "weeping_vines",
         "twisting_vines", "melon_slice", "glow_lichen",
     ]
-    let tier65: [str; 43] = [
+    let tier65: [str; 47] = [
         "sea_pickle", "lily_pad", "pumpkin", "carved_pumpkin",
         "melon", "apple", "beetroot", "carrot",
         "cocoa_beans", "potato", "wheat", "brown_mushroom",
@@ -705,11 +719,12 @@ pub fn make_vanilla_composting_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe>
         "wither_rose", "fern", "large_fern", "sunflower",
         "lilac", "rose_bush", "peony", "spore_blossom",
         "azalea", "moss_block", "big_dripleaf",
+        "pale_moss_block", "open_eyeblossom", "closed_eyeblossom", "shelf_mushroom",
     ]
-    let tier85: [str; 11] = [
+    let tier85: [str; 12] = [
         "hay_block", "brown_mushroom_block", "red_mushroom_block", "nether_wart_block",
         "warped_wart_block", "flowering_azalea", "baked_potato", "bread",
-        "cookie", "torchflower", "pitcher_plant",
+        "cookie", "torchflower", "pitcher_plant", "straw_bed",
     ]
     let tier100: [str; 2] = ["cake", "pumpkin_pie"]
 
@@ -771,6 +786,8 @@ priv const JVM_P_WIND_CHARGED: u8 = 41u8
 priv const JVM_P_WEAVING: u8 = 42u8
 priv const JVM_P_OOZING: u8 = 43u8
 priv const JVM_P_INFESTED: u8 = 44u8
+priv const JVM_P_FREEZING: u8 = 45u8
+priv const JVM_P_LONG_FREEZING: u8 = 46u8
 
 priv const JVM_R_NETHER_WART: u8 = 0u8
 priv const JVM_R_GLOWSTONE: u8 = 1u8
@@ -791,17 +808,18 @@ priv const JVM_R_BREEZE_ROD: u8 = 15u8
 priv const JVM_R_COBWEB: u8 = 16u8
 priv const JVM_R_SLIME_BLOCK: u8 = 17u8
 priv const JVM_R_STONE: u8 = 18u8
+priv const JVM_R_ICE_BALL: u8 = 19u8
 
-priv const JVM_REAGENTS: [str; 19] = [
+priv const JVM_REAGENTS: [str; 20] = [
     "nether_wart", "glowstone_dust", "redstone", "fermented_spider_eye",
     "sugar", "rabbit_foot", "glistering_melon_slice", "spider_eye",
     "ghast_tear", "blaze_powder", "magma_cream", "golden_carrot",
     "turtle_helmet", "pufferfish", "phantom_membrane", "breeze_rod",
-    "cobweb", "slime_block", "stone",
+    "cobweb", "slime_block", "stone", "ice_ball",
 ]
 
-priv const JVM_BASE_BREW_EDGES: [JvmBrewEdge; 58] = [
-    // From water (11).
+priv const JVM_BASE_BREW_EDGES: [JvmBrewEdge; 66] = [
+    // From water (16).
     JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_AWKWARD, reagent_idx: JVM_R_NETHER_WART },
     JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_THICK, reagent_idx: JVM_R_GLOWSTONE },
     JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_WEAKNESS, reagent_idx: JVM_R_FSE },
@@ -813,7 +831,12 @@ priv const JVM_BASE_BREW_EDGES: [JvmBrewEdge; 58] = [
     JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_GHAST_TEAR },
     JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_BLAZE_POWDER },
     JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_MAGMA_CREAM },
-    // From awkward (15, including 1.21 trial-chamber potions).
+    JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_BREEZE_ROD },
+    JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_COBWEB },
+    JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_SLIME_BLOCK },
+    JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_STONE },
+    JvmBrewEdge { from_idx: JVM_P_WATER, to_idx: JVM_P_MUNDANE, reagent_idx: JVM_R_ICE_BALL },
+    // From awkward (16).
     JvmBrewEdge { from_idx: JVM_P_AWKWARD, to_idx: JVM_P_NIGHT_VISION, reagent_idx: JVM_R_GOLDEN_CARROT },
     JvmBrewEdge { from_idx: JVM_P_AWKWARD, to_idx: JVM_P_FIRE_RESISTANCE, reagent_idx: JVM_R_MAGMA_CREAM },
     JvmBrewEdge { from_idx: JVM_P_AWKWARD, to_idx: JVM_P_LEAPING, reagent_idx: JVM_R_RABBIT_FOOT },
@@ -829,7 +852,8 @@ priv const JVM_BASE_BREW_EDGES: [JvmBrewEdge; 58] = [
     JvmBrewEdge { from_idx: JVM_P_AWKWARD, to_idx: JVM_P_WEAVING, reagent_idx: JVM_R_COBWEB },
     JvmBrewEdge { from_idx: JVM_P_AWKWARD, to_idx: JVM_P_OOZING, reagent_idx: JVM_R_SLIME_BLOCK },
     JvmBrewEdge { from_idx: JVM_P_AWKWARD, to_idx: JVM_P_INFESTED, reagent_idx: JVM_R_STONE },
-    // Extended with redstone (13).
+    JvmBrewEdge { from_idx: JVM_P_AWKWARD, to_idx: JVM_P_FREEZING, reagent_idx: JVM_R_ICE_BALL },
+    // Extended with redstone (14).
     JvmBrewEdge { from_idx: JVM_P_NIGHT_VISION, to_idx: JVM_P_LONG_NIGHT_VISION, reagent_idx: JVM_R_REDSTONE },
     JvmBrewEdge { from_idx: JVM_P_INVISIBILITY, to_idx: JVM_P_LONG_INVISIBILITY, reagent_idx: JVM_R_REDSTONE },
     JvmBrewEdge { from_idx: JVM_P_FIRE_RESISTANCE, to_idx: JVM_P_LONG_FIRE_RESISTANCE, reagent_idx: JVM_R_REDSTONE },
@@ -843,6 +867,7 @@ priv const JVM_BASE_BREW_EDGES: [JvmBrewEdge; 58] = [
     JvmBrewEdge { from_idx: JVM_P_STRENGTH, to_idx: JVM_P_LONG_STRENGTH, reagent_idx: JVM_R_REDSTONE },
     JvmBrewEdge { from_idx: JVM_P_WEAKNESS, to_idx: JVM_P_LONG_WEAKNESS, reagent_idx: JVM_R_REDSTONE },
     JvmBrewEdge { from_idx: JVM_P_SLOW_FALLING, to_idx: JVM_P_LONG_SLOW_FALLING, reagent_idx: JVM_R_REDSTONE },
+    JvmBrewEdge { from_idx: JVM_P_FREEZING, to_idx: JVM_P_LONG_FREEZING, reagent_idx: JVM_R_REDSTONE },
     // Boosted with glowstone dust (9).
     JvmBrewEdge { from_idx: JVM_P_LEAPING, to_idx: JVM_P_STRONG_LEAPING, reagent_idx: JVM_R_GLOWSTONE },
     JvmBrewEdge { from_idx: JVM_P_SWIFTNESS, to_idx: JVM_P_STRONG_SWIFTNESS, reagent_idx: JVM_R_GLOWSTONE },
@@ -853,7 +878,7 @@ priv const JVM_BASE_BREW_EDGES: [JvmBrewEdge; 58] = [
     JvmBrewEdge { from_idx: JVM_P_POISON, to_idx: JVM_P_STRONG_POISON, reagent_idx: JVM_R_GLOWSTONE },
     JvmBrewEdge { from_idx: JVM_P_REGENERATION, to_idx: JVM_P_STRONG_REGENERATION, reagent_idx: JVM_R_GLOWSTONE },
     JvmBrewEdge { from_idx: JVM_P_STRENGTH, to_idx: JVM_P_STRONG_STRENGTH, reagent_idx: JVM_R_GLOWSTONE },
-    // Corrupted with fermented spider eye (10).
+    // Corrupted with fermented spider eye (11).
     JvmBrewEdge { from_idx: JVM_P_NIGHT_VISION, to_idx: JVM_P_INVISIBILITY, reagent_idx: JVM_R_FSE },
     JvmBrewEdge { from_idx: JVM_P_LONG_NIGHT_VISION, to_idx: JVM_P_LONG_INVISIBILITY, reagent_idx: JVM_R_FSE },
     JvmBrewEdge { from_idx: JVM_P_LEAPING, to_idx: JVM_P_SLOWNESS, reagent_idx: JVM_R_FSE },
@@ -863,6 +888,7 @@ priv const JVM_BASE_BREW_EDGES: [JvmBrewEdge; 58] = [
     JvmBrewEdge { from_idx: JVM_P_HEALING, to_idx: JVM_P_HARMING, reagent_idx: JVM_R_FSE },
     JvmBrewEdge { from_idx: JVM_P_STRONG_HEALING, to_idx: JVM_P_STRONG_HARMING, reagent_idx: JVM_R_FSE },
     JvmBrewEdge { from_idx: JVM_P_POISON, to_idx: JVM_P_HARMING, reagent_idx: JVM_R_FSE },
+    JvmBrewEdge { from_idx: JVM_P_LONG_POISON, to_idx: JVM_P_HARMING, reagent_idx: JVM_R_FSE },
     JvmBrewEdge { from_idx: JVM_P_STRONG_POISON, to_idx: JVM_P_STRONG_HARMING, reagent_idx: JVM_R_FSE },
 ]
 
@@ -888,8 +914,8 @@ priv fn jvm_find_container_idx(container: str) -> Option<u64> {
     .None
 }
 
-/// Runs unweighted BFS from `minecraft:potion/water` across all 135 `(container, potion)`
-/// nodes (`container * 45 + potion_idx`) and returns exact minimum brewing steps per node.
+/// Runs unweighted BFS from `minecraft:potion/water` across all 141 `(container, potion)`
+/// nodes (`container * 47 + potion_idx`) and returns exact minimum brewing steps per node.
 pub fn brewing_step_distances() -> Vec<u8> {
     let dist: Vec<u8> = Vec.filled<u8>(JVM_BREWING_NODE_COUNT, JVM_DIST_INF)
     let queue: Vec<u8> = Vec.with_capacity<u8>(JVM_BREWING_NODE_COUNT)
@@ -968,7 +994,7 @@ priv fn jvm_push_brew(
     id + 1u32
 }
 
-/// Synthesizes all 264 canonical Minecraft 1.21.1 `minecraft:brewing` recipes starting at
+/// Synthesizes all 292 canonical Minecraft 26.4.1 `minecraft:brewing` recipes starting at
 /// `start_id`, annotated with exact minimum BFS `brewing_steps` from `minecraft:potion/water`.
 pub fn make_vanilla_brewing_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
     let dist: Vec<u8> = brewing_step_distances()
@@ -1036,7 +1062,7 @@ pub fn make_vanilla_brewing_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
 // 5. Enchantment table shared by Anvil and Grindstone
 // ---------------------------------------------------------------------------
 
-priv const JVM_ENCHANT_IDS: [str; 42] = [
+priv const JVM_ENCHANT_IDS: [str; 43] = [
     "protection", "fire_protection", "feather_falling", "blast_protection",
     "projectile_protection", "respiration", "aqua_affinity", "thorns",
     "depth_strider", "frost_walker", "binding_curse", "soul_speed",
@@ -1047,10 +1073,10 @@ priv const JVM_ENCHANT_IDS: [str; 42] = [
     "luck_of_the_sea", "lure", "loyalty", "impaling",
     "riptide", "channeling", "multishot", "quick_charge",
     "piercing", "mending", "vanishing_curse", "density",
-    "breach", "wind_burst",
+    "breach", "wind_burst", "lunge",
 ]
 
-priv const JVM_ENCHANT_TARGETS: [str; 42] = [
+priv const JVM_ENCHANT_TARGETS: [str; 43] = [
     "diamond_chestplate", "diamond_chestplate", "diamond_boots", "diamond_chestplate",
     "diamond_chestplate", "diamond_helmet", "diamond_helmet", "diamond_chestplate",
     "diamond_boots", "diamond_boots", "diamond_helmet", "diamond_boots",
@@ -1061,10 +1087,10 @@ priv const JVM_ENCHANT_TARGETS: [str; 42] = [
     "fishing_rod", "fishing_rod", "trident", "trident",
     "trident", "trident", "crossbow", "crossbow",
     "crossbow", "diamond_pickaxe", "diamond_sword", "mace",
-    "mace", "mace",
+    "mace", "mace", "diamond_spear",
 ]
 
-priv const JVM_ENCHANT_NUMS: [JvmEnchantNums; 42] = [
+priv const JVM_ENCHANT_NUMS: [JvmEnchantNums; 43] = [
     JvmEnchantNums { max_level: 4u8, anvil_cost: 1u16, min_cost_base: 1u16, min_cost_per_level: 11u16, is_curse: false },
     JvmEnchantNums { max_level: 4u8, anvil_cost: 2u16, min_cost_base: 10u16, min_cost_per_level: 8u16, is_curse: false },
     JvmEnchantNums { max_level: 4u8, anvil_cost: 2u16, min_cost_base: 5u16, min_cost_per_level: 6u16, is_curse: false },
@@ -1102,11 +1128,12 @@ priv const JVM_ENCHANT_NUMS: [JvmEnchantNums; 42] = [
     JvmEnchantNums { max_level: 1u8, anvil_cost: 4u16, min_cost_base: 20u16, min_cost_per_level: 0u16, is_curse: false },
     JvmEnchantNums { max_level: 3u8, anvil_cost: 2u16, min_cost_base: 12u16, min_cost_per_level: 20u16, is_curse: false },
     JvmEnchantNums { max_level: 4u8, anvil_cost: 1u16, min_cost_base: 1u16, min_cost_per_level: 10u16, is_curse: false },
-    JvmEnchantNums { max_level: 1u8, anvil_cost: 4u16, min_cost_base: 25u16, min_cost_per_level: 0u16, is_curse: false },
+    JvmEnchantNums { max_level: 1u8, anvil_cost: 4u16, min_cost_base: 25u16, min_cost_per_level: 25u16, is_curse: false },
     JvmEnchantNums { max_level: 1u8, anvil_cost: 8u16, min_cost_base: 25u16, min_cost_per_level: 0u16, is_curse: true },
     JvmEnchantNums { max_level: 5u8, anvil_cost: 2u16, min_cost_base: 5u16, min_cost_per_level: 8u16, is_curse: false },
     JvmEnchantNums { max_level: 4u8, anvil_cost: 4u16, min_cost_base: 15u16, min_cost_per_level: 9u16, is_curse: false },
     JvmEnchantNums { max_level: 3u8, anvil_cost: 4u16, min_cost_base: 15u16, min_cost_per_level: 9u16, is_curse: false },
+    JvmEnchantNums { max_level: 3u8, anvil_cost: 2u16, min_cost_base: 5u16, min_cost_per_level: 8u16, is_curse: false },
 ]
 
 priv const JVM_EXTRA_DAMAGEABLES: [str; 9] = [
@@ -1116,10 +1143,11 @@ priv const JVM_EXTRA_DAMAGEABLES: [str; 9] = [
 
 priv fn jvm_push_damageable_gear_names(mut names: Vec<str>) {
     let i: u64 = 0u64
-    while i < 5u64 {
+    while i < 6u64 {
         let s: str = JVM_TOOL_SUFFIXES[i]
         names.push(jvm_join2("wooden_", s))
         names.push(jvm_join2("stone_", s))
+        names.push(jvm_join2("copper_", s))
         names.push(jvm_join2("iron_", s))
         names.push(jvm_join2("golden_", s))
         names.push(jvm_join2("diamond_", s))
@@ -1130,6 +1158,7 @@ priv fn jvm_push_damageable_gear_names(mut names: Vec<str>) {
     while i < 4u64 {
         let s: str = JVM_ARMOR_SUFFIXES[i]
         names.push(jvm_join2("leather_", s))
+        names.push(jvm_join2("copper_", s))
         names.push(jvm_join2("chainmail_", s))
         names.push(jvm_join2("iron_", s))
         names.push(jvm_join2("golden_", s))
@@ -1198,18 +1227,19 @@ priv fn jvm_push_anvil_unit_repair(
     jvm_push_anvil(mut out, id, move rid, craft.Ingredient.item(k, 1i64), mat_ing, k, cost)
 }
 
-/// Synthesizes canonical Minecraft 1.21.1 `minecraft:anvil` recipes starting at `start_id`:
-/// - `59` unit repairs (wood, stone, iron, gold, diamond, netherite, leather, chainmail,
+/// Synthesizes canonical Minecraft 26.4.1 `minecraft:anvil` recipes starting at `start_id`:
+/// - `75` unit repairs (wood, stone, copper, iron, gold, diamond, netherite, leather, chainmail,
 ///   turtle, elytra, mace, and wolf armor; 1 XP level per unit)
-/// - `68` self-combines (2 XP levels)
-/// - `83` enchanted book + book upgrades (`level + level -> level + 1`)
-/// - `125` enchanted book -> primary target applications (exact `max(1, anvil_cost / 2) * level` XP)
+/// - `84` self-combines (2 XP levels)
+/// - `85` enchanted book + book upgrades (`level + level -> level + 1`)
+/// - `128` enchanted book -> primary target applications (exact `max(1, anvil_cost / 2) * level` XP)
 pub fn make_vanilla_anvil_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
     let out: Vec<JeiSyntheticRecipe> = Vec.with_capacity<JeiSyntheticRecipe>(JEI_VANILLA_ANVIL_COUNT)
     let id: u32 = start_id
 
     let tag_planks: craft.Ingredient = craft.Ingredient.tag(vanilla_tag_key("minecraft", "planks"), 1i64)
     let tag_stone: craft.Ingredient = craft.Ingredient.tag(vanilla_tag_key("minecraft", "stone_tool_materials"), 1i64)
+    let ing_copper: craft.Ingredient = craft.Ingredient.item(vanilla_item_key("copper_ingot"), 1i64)
     let ing_iron: craft.Ingredient = craft.Ingredient.item(vanilla_item_key("iron_ingot"), 1i64)
     let ing_gold: craft.Ingredient = craft.Ingredient.item(vanilla_item_key("gold_ingot"), 1i64)
     let ing_diamond: craft.Ingredient = craft.Ingredient.item(vanilla_item_key("diamond"), 1i64)
@@ -1221,10 +1251,11 @@ pub fn make_vanilla_anvil_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
     let ing_armadillo: craft.Ingredient = craft.Ingredient.item(vanilla_item_key("armadillo_scute"), 1i64)
 
     let i: u64 = 0u64
-    while i < 5u64 {
+    while i < 6u64 {
         let s: str = JVM_TOOL_SUFFIXES[i]
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("wooden_", s), tag_planks)
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("stone_", s), tag_stone)
+        id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("copper_", s), ing_copper)
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("iron_", s), ing_iron)
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("golden_", s), ing_gold)
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("diamond_", s), ing_diamond)
@@ -1235,6 +1266,7 @@ pub fn make_vanilla_anvil_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
     while i < 4u64 {
         let s: str = JVM_ARMOR_SUFFIXES[i]
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("leather_", s), ing_leather)
+        id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("copper_", s), ing_copper)
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("chainmail_", s), ing_iron)
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("iron_", s), ing_iron)
         id = jvm_push_anvil_unit_repair(mut out, id, jvm_join2("golden_", s), ing_gold)
@@ -1248,8 +1280,8 @@ pub fn make_vanilla_anvil_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
     id = jvm_push_anvil_unit_repair(mut out, id, "mace", ing_breeze)
     id = jvm_push_anvil_unit_repair(mut out, id, "wolf_armor", ing_armadillo)
 
-    // Self-combine repairs (68; 2 XP levels).
-    let gear: Vec<str> = Vec.with_capacity<str>(68u64)
+    // Self-combine repairs (84; 2 XP levels).
+    let gear: Vec<str> = Vec.with_capacity<str>(84u64)
     jvm_push_damageable_gear_names(mut gear)
     let self_cost: u16 = anvil_self_combine_xp_cost(0u16)
     i = 0u64
@@ -1341,10 +1373,10 @@ priv fn jvm_push_grindstone_disenchant(
     id + 1u32
 }
 
-/// Synthesizes canonical Minecraft 1.21.1 `minecraft:grindstone` recipes starting at `start_id`:
-/// - `123` non-curse enchanted book disenchantments -> `minecraft:book` with exact `[xp_min, xp_max]`
-/// - `40` non-curse max-level enchanted item disenchantments -> plain item with exact `[xp_min, xp_max]`
-/// - `68` two-item grindstone durability repairs (`xp_min = 0, xp_max = 0`, +5% bonus)
+/// Synthesizes canonical Minecraft 26.4.1 `minecraft:grindstone` recipes starting at `start_id`:
+/// - `126` non-curse enchanted book disenchantments -> `minecraft:book` with exact `[xp_min, xp_max]`
+/// - `41` non-curse max-level enchanted item disenchantments -> plain item with exact `[xp_min, xp_max]`
+/// - `84` two-item grindstone durability repairs (`xp_min = 0, xp_max = 0`, +5% bonus)
 ///
 /// Curses (`binding_curse`, `vanishing_curse`) are excluded from disenchantment.
 pub fn make_vanilla_grindstone_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
@@ -1390,7 +1422,7 @@ pub fn make_vanilla_grindstone_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe>
         ei += 1u64
     }
 
-    let gear: Vec<str> = Vec.with_capacity<str>(68u64)
+    let gear: Vec<str> = Vec.with_capacity<str>(84u64)
     jvm_push_damageable_gear_names(mut gear)
     let i: u64 = 0u64
     while i < gear.len() {
@@ -1421,7 +1453,7 @@ pub fn make_vanilla_grindstone_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe>
 // 8. Special Crafting: TippedArrow, SuspiciousStew, ShulkerBox, Shield, Fireworks
 // ---------------------------------------------------------------------------
 
-/// Synthesizes all 45 shaped `3x3` `TippedArrow` recipes (8 arrows around 1 lingering potion
+/// Synthesizes all 47 shaped `3x3` `TippedArrow` recipes (8 arrows around 1 lingering potion
 /// yielding 8 tipped arrows) starting at `start_id`.
 pub fn make_vanilla_tipped_arrow_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
     let out: Vec<JeiSyntheticRecipe> = Vec.with_capacity<JeiSyntheticRecipe>(JEI_VANILLA_POTION_COUNT)
@@ -1467,26 +1499,29 @@ pub fn make_vanilla_tipped_arrow_recipes(start_id: u32) -> Vec<JeiSyntheticRecip
     out
 }
 
-/// Synthesizes all 14 canonical Minecraft 1.21.1 shapeless `SuspiciousStew` recipes starting
+/// Synthesizes all 17 canonical Minecraft 26.4.1 shapeless `SuspiciousStew` recipes starting
 /// at `start_id`, with exact effect tick durations in `duration_ticks`.
 pub fn make_vanilla_suspicious_stew_recipes(start_id: u32) -> Vec<JeiSyntheticRecipe> {
-    let flowers: [str; 14] = [
+    let flowers: [str; 17] = [
         "dandelion", "blue_orchid", "poppy", "torchflower",
         "allium", "azure_bluet", "red_tulip", "orange_tulip",
         "white_tulip", "pink_tulip", "oxeye_daisy", "cornflower",
-        "lily_of_the_valley", "wither_rose",
+        "lily_of_the_valley", "wither_rose", "golden_dandelion", "open_eyeblossom",
+        "closed_eyeblossom",
     ]
-    let effects: [str; 14] = [
+    let effects: [str; 17] = [
         "saturation", "saturation", "night_vision", "night_vision",
         "fire_resistance", "blindness", "weakness", "weakness",
         "weakness", "weakness", "regeneration", "jump_boost",
-        "poison", "wither",
+        "poison", "wither", "saturation", "blindness",
+        "nausea",
     ]
-    let ticks: [u32; 14] = [
+    let ticks: [u32; 17] = [
         7u32, 7u32, 100u32, 100u32,
         60u32, 220u32, 140u32, 140u32,
         140u32, 140u32, 140u32, 100u32,
-        220u32, 140u32,
+        220u32, 140u32, 7u32, 220u32,
+        140u32,
     ]
     let bowl: u64 = vanilla_item_key("bowl")
     let brown: u64 = vanilla_item_key("brown_mushroom")

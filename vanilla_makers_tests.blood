@@ -1,7 +1,7 @@
 namespace jei
 
 // Unit and integration tests for `recipe_categories.blood` extended categories
-// and `vanilla_makers.blood` clean-room Minecraft 1.21.1 recipe synthesizers.
+// and `vanilla_makers.blood` clean-room Minecraft 26.4.1 recipe synthesizers.
 //
 // All private helpers use the `jvmt_` prefix to avoid sibling collisions.
 
@@ -178,7 +178,7 @@ test "jvmt_fuel_exact_counts_burn_times_and_items_smelted" {
     let fuels: Vec<JeiSyntheticRecipe> = make_vanilla_fuel_recipes(JEI_SYNTH_RECIPE_ID_BASE)
     assert entries.len() == JEI_VANILLA_FUEL_COUNT
     assert fuels.len() == JEI_VANILLA_FUEL_COUNT
-    assert JEI_VANILLA_FUEL_COUNT == 248u64
+    assert JEI_VANILLA_FUEL_COUNT == 347u64
 
     let fuel_cat: u64 = recipe_type_hash("minecraft:fuel")
     let i: u64 = 0u64
@@ -213,7 +213,7 @@ test "jvmt_fuel_exact_counts_burn_times_and_items_smelted" {
         "oak_slab", "bamboo_mosaic_slab", "stick", "white_carpet", "scaffolding",
     ]
     let want_ticks: [u32; 17] = [
-        16000u32, 4000u32, 2400u32, 1600u32,
+        16000u32, 4001u32, 2400u32, 1600u32,
         1200u32, 1200u32, 1200u32, 800u32,
         300u32, 300u32, 200u32, 200u32,
         150u32, 150u32, 100u32, 67u32, 50u32,
@@ -232,10 +232,64 @@ test "jvmt_fuel_exact_counts_burn_times_and_items_smelted" {
     assert jvmt_find_by_id(fuels.view_of(), "minecraft:jei/fuel/crimson_stem").is_none()
 }
 
+test "jvmt_items_added_after_1_21_have_every_vanilla_recipe" {
+    // Values from the 26.4.1 item components (`cooking_fuel`, `compostable`, `repairable`), enchantments and brewing recipes.
+    let fuels: Vec<JeiSyntheticRecipe> = make_vanilla_fuel_recipes(1u32)
+    let fuel_ids: [str; 10] = [
+        "pale_oak_planks", "poplar_boat", "oak_shelf", "wooden_spear", "red_wool_stairs",
+        "red_wool_slab", "red_cushion", "leaf_litter", "short_dry_grass", "poplar_sapling",
+    ]
+    let fuel_ticks: [u32; 10] = [
+        300u32, 1200u32, 300u32, 200u32, 100u32,
+        50u32, 50u32, 100u32, 100u32, 100u32,
+    ]
+    let i: u64 = 0u64
+    while i < 10u64 {
+        let .Some(fi) = jvmt_find_by_id(fuels.view_of(), "minecraft:jei/fuel/${fuel_ids[i]}") else { assert false; return }
+        assert fuels[fi].duration_ticks == fuel_ticks[i]
+        i += 1u64
+    }
+    assert jvmt_find_by_id(fuels.view_of(), "minecraft:jei/fuel/crimson_shelf").is_none()
+
+    let comp: Vec<JeiSyntheticRecipe> = make_vanilla_composting_recipes(1u32)
+    let .Some(cl) = jvmt_find_by_id(comp.view_of(), "minecraft:jei/composting/leaf_litter") else { assert false; return }
+    assert comp[cl].chance_bps == 3000u16
+    let .Some(ce) = jvmt_find_by_id(comp.view_of(), "minecraft:jei/composting/open_eyeblossom") else { assert false; return }
+    assert comp[ce].chance_bps == 6500u16
+    let .Some(cb) = jvmt_find_by_id(comp.view_of(), "minecraft:jei/composting/straw_bed") else { assert false; return }
+    assert comp[cb].chance_bps == 8500u16
+
+    assert brewing_min_steps("potion", "freezing") == .Some(2u8)
+    assert brewing_min_steps("lingering_potion", "long_freezing") == .Some(5u8)
+    let brews: Vec<JeiSyntheticRecipe> = make_vanilla_brewing_recipes(1u32)
+    assert jvmt_find_by_id(brews.view_of(), "minecraft:jei/brewing/potion/awkward_plus_ice_ball_to_freezing").is_some()
+    assert jvmt_find_by_id(brews.view_of(), "minecraft:jei/brewing/potion/long_poison_plus_fermented_spider_eye_to_harming").is_some()
+
+    let anvil: Vec<JeiSyntheticRecipe> = make_vanilla_anvil_recipes(1u32)
+    let copper: [str; 3] = ["copper_pickaxe", "copper_spear", "copper_helmet"]
+    i = 0u64
+    while i < 3u64 {
+        let .Some(ai) = jvmt_find_by_id(anvil.view_of(), "minecraft:jei/anvil/unit_repair/${copper[i]}") else { assert false; return }
+        assert anvil[ai].inputs[1u64].key_or_tag == vanilla_item_key("copper_ingot")
+        i += 1u64
+    }
+    let .Some(al) = jvmt_find_by_id(anvil.view_of(), "minecraft:jei/anvil/book_apply/lunge_3") else { assert false; return }
+    assert anvil[al].inputs[0u64].key_or_tag == vanilla_item_key("diamond_spear") && anvil[al].xp_level_cost == 3u16
+
+    let grind: Vec<JeiSyntheticRecipe> = make_vanilla_grindstone_recipes(1u32)
+    assert jvmt_find_by_id(grind.view_of(), "minecraft:jei/grindstone/repair/netherite_spear").is_some()
+    let .Some(gl) = jvmt_find_by_id(grind.view_of(), "minecraft:jei/grindstone/disenchant_book/lunge_3") else { assert false; return }
+    assert grind[gl].xp_min == 11u32 && grind[gl].xp_max == 21u32
+
+    let stews: Vec<JeiSyntheticRecipe> = make_vanilla_suspicious_stew_recipes(1u32)
+    let .Some(sn) = jvmt_find_by_id(stews.view_of(), "minecraft:jei/suspicious_stew/closed_eyeblossom") else { assert false; return }
+    assert stews[sn].duration_ticks == 140u32 && stews[sn].outputs[0u64].key == vanilla_stew_key("nausea")
+}
+
 test "jvmt_composting_all_five_tiers_exact" {
     let comp: Vec<JeiSyntheticRecipe> = make_vanilla_composting_recipes(1000u32)
     assert comp.len() == JEI_VANILLA_COMPOST_COUNT
-    assert JEI_VANILLA_COMPOST_COUNT == 101u64
+    assert JEI_VANILLA_COMPOST_COUNT == 122u64
 
     let c30: u64 = 0u64
     let c50: u64 = 0u64
@@ -267,7 +321,7 @@ test "jvmt_composting_all_five_tiers_exact" {
         }
         i += 1u64
     }
-    assert c30 == 34u64 && c50 == 11u64 && c65 == 43u64 && c85 == 11u64 && c100 == 2u64
+    assert c30 == 50u64 && c50 == 11u64 && c65 == 47u64 && c85 == 12u64 && c100 == 2u64
 
     let .Some(s30) = jvmt_find_by_id(comp.view_of(), "minecraft:jei/composting/wheat_seeds") else { assert false; return }
     assert comp[s30].chance_bps == 3000u16
@@ -284,7 +338,7 @@ test "jvmt_composting_all_five_tiers_exact" {
 
 test "jvmt_brewing_graph_and_exact_bfs_steps" {
     let dists: Vec<u8> = brewing_step_distances()
-    assert dists.len() == 135u64
+    assert dists.len() == 141u64
     let i: u64 = 0u64
     while i < dists.len() {
         assert dists[i] < 255u8
@@ -315,7 +369,7 @@ test "jvmt_brewing_graph_and_exact_bfs_steps" {
 
     let brews: Vec<JeiSyntheticRecipe> = make_vanilla_brewing_recipes(2000u32)
     assert brews.len() == JEI_VANILLA_BREWING_COUNT
-    assert JEI_VANILLA_BREWING_COUNT == 264u64
+    assert JEI_VANILLA_BREWING_COUNT == 292u64
     let .Some(b1) = jvmt_find_by_id(brews.view_of(), "minecraft:jei/brewing/potion/water_plus_nether_wart_to_awkward") else { assert false; return }
     assert brews[b1].brewing_steps == 1u8 && brews[b1].duration_ticks == 400u32 && brews[b1].note == "Steps: 1"
     let .Some(b2) = jvmt_find_by_id(brews.view_of(), "minecraft:jei/brewing/potion/awkward_plus_blaze_powder_to_strength") else { assert false; return }
@@ -336,14 +390,14 @@ test "jvmt_anvil_repairs_and_book_xp_costs" {
     assert anvil_item_combine_xp_cost(4u16, 3u8, 1u16) == 13u16
 
     let anvil: Vec<JeiSyntheticRecipe> = make_vanilla_anvil_recipes(3000u32)
-    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/unit_repair/") == 59u64
-    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/self_combine/") == 68u64
-    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/book_merge/") == 83u64
-    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/book_apply/") == 125u64
+    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/unit_repair/") == 75u64
+    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/self_combine/") == 84u64
+    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/book_merge/") == 85u64
+    assert jvmt_count_prefix(anvil.view_of(), "minecraft:jei/anvil/book_apply/") == 128u64
     assert anvil.len() == JEI_VANILLA_ANVIL_COUNT
-    assert JEI_VANILLA_ANVIL_COUNT == 335u64
+    assert JEI_VANILLA_ANVIL_COUNT == 372u64
 
-    // Unit repairs cover wood, stone, iron, gold, diamond, netherite, leather, chainmail, turtle, elytra, mace, wolf_armor.
+    // Unit repairs cover wood, stone, copper, iron, gold, diamond, netherite, leather, chainmail, turtle, elytra, mace, wolf_armor.
     let .Some(uw) = jvmt_find_by_id(anvil.view_of(), "minecraft:jei/anvil/unit_repair/wooden_sword") else { assert false; return }
     assert anvil[uw].xp_level_cost == 1u16 && anvil[uw].inputs[1u64].is_tag && anvil[uw].inputs[1u64].key_or_tag == vanilla_tag_key("minecraft", "planks")
     let .Some(us) = jvmt_find_by_id(anvil.view_of(), "minecraft:jei/anvil/unit_repair/stone_pickaxe") else { assert false; return }
@@ -388,11 +442,11 @@ test "jvmt_grindstone_xp_ranges_curses_excluded_and_repairs" {
     assert grindstone_xp_range(45u32) == (23u32, 45u32)
 
     let grind: Vec<JeiSyntheticRecipe> = make_vanilla_grindstone_recipes(4000u32)
-    assert jvmt_count_prefix(grind.view_of(), "minecraft:jei/grindstone/disenchant_book/") == 123u64
-    assert jvmt_count_prefix(grind.view_of(), "minecraft:jei/grindstone/disenchant_item/") == 40u64
-    assert jvmt_count_prefix(grind.view_of(), "minecraft:jei/grindstone/repair/") == 68u64
+    assert jvmt_count_prefix(grind.view_of(), "minecraft:jei/grindstone/disenchant_book/") == 126u64
+    assert jvmt_count_prefix(grind.view_of(), "minecraft:jei/grindstone/disenchant_item/") == 41u64
+    assert jvmt_count_prefix(grind.view_of(), "minecraft:jei/grindstone/repair/") == 84u64
     assert grind.len() == JEI_VANILLA_GRINDSTONE_COUNT
-    assert JEI_VANILLA_GRINDSTONE_COUNT == 231u64
+    assert JEI_VANILLA_GRINDSTONE_COUNT == 251u64
 
     let .Some(g1) = jvmt_find_by_id(grind.view_of(), "minecraft:jei/grindstone/disenchant_book/sharpness_1") else { assert false; return }
     assert grind[g1].xp_min == 1u32 && grind[g1].xp_max == 1u32 && grind[g1].note == "XP: 1"
@@ -413,7 +467,7 @@ test "jvmt_grindstone_xp_ranges_curses_excluded_and_repairs" {
 
 test "jvmt_special_crafting_makers_arrows_stew_shulker_shield_fireworks" {
     let arrows: Vec<JeiSyntheticRecipe> = make_vanilla_tipped_arrow_recipes(5000u32)
-    assert arrows.len() == 45u64
+    assert arrows.len() == 47u64
     let .Some(as_idx) = jvmt_find_by_id(arrows.view_of(), "minecraft:jei/tipped_arrow/strength") else { assert false; return }
     assert arrows[as_idx].is_shaped && arrows[as_idx].pattern.grid_w == 3u8 && arrows[as_idx].pattern.grid_h == 3u8
     assert arrows[as_idx].pattern.cells[4u64] == vanilla_potion_key("lingering_potion", "strength")
@@ -421,7 +475,7 @@ test "jvmt_special_crafting_makers_arrows_stew_shulker_shield_fireworks" {
     assert arrows[as_idx].outputs[0u64].count == 8i64
 
     let stews: Vec<JeiSyntheticRecipe> = make_vanilla_suspicious_stew_recipes(5100u32)
-    assert stews.len() == 14u64
+    assert stews.len() == 17u64
     let .Some(sd) = jvmt_find_by_id(stews.view_of(), "minecraft:jei/suspicious_stew/dandelion") else { assert false; return }
     assert stews[sd].duration_ticks == 7u32 && stews[sd].inputs.len() == 4u64
     let .Some(sa) = jvmt_find_by_id(stews.view_of(), "minecraft:jei/suspicious_stew/allium") else { assert false; return }
@@ -477,10 +531,10 @@ test "jvmt_special_crafting_makers_arrows_stew_shulker_shield_fireworks" {
 
 test "jvmt_all_recipes_zero_duplicate_hashes_and_mrcp_runtime_roundtrip" {
     let all: Vec<JeiSyntheticRecipe> = make_all_vanilla_recipes()
-    let expected_total: u64 = 248u64 + 101u64 + 264u64 + 335u64 + 231u64 + 45u64 + 14u64 + 16u64 + 16u64 + 6u64 + 44u64
+    let expected_total: u64 = 347u64 + 122u64 + 292u64 + 372u64 + 251u64 + 47u64 + 17u64 + 16u64 + 16u64 + 6u64 + 44u64
     assert all.len() == expected_total
     assert expected_total == JEI_VANILLA_ALL_COUNT
-    assert JEI_VANILLA_ALL_COUNT == 1320u64
+    assert JEI_VANILLA_ALL_COUNT == 1530u64
 
     let hashes: Vec<u64> = Vec.with_capacity<u64>(expected_total)
     let i: u64 = 0u64
@@ -515,15 +569,15 @@ test "jvmt_all_recipes_zero_duplicate_hashes_and_mrcp_runtime_roundtrip" {
 
     // Direct `craft.RecipeIndex` emission roundtrip.
     let idx: craft.RecipeIndex = craft.RecipeIndex.new()
-    assert write_synthetic_recipes_to_index(mut idx, all.view_of()) == 1320u32
+    assert write_synthetic_recipes_to_index(mut idx, all.view_of()) == 1530u32
     craft.RecipeIndex.build(mut idx)
-    assert craft.RecipeIndex.recipe_count(idx) == 1320u32
+    assert craft.RecipeIndex.recipe_count(idx) == 1530u32
 
     // Full validated `MRC2` blob roundtrip.
     let raw: Vec<u8> = build_vanilla_synthetic_mrcp()
     assert craft.verify_mrcp(raw.view_of()) is .Ok(_)
     let .Ok(view) = craft.MrcpView.open(raw.view_of()) else { assert false; return }
-    assert craft.MrcpView.recipe_count(view) == 1320u32
+    assert craft.MrcpView.recipe_count(view) == 1530u32
     // First emitted recipe is `lava_bucket` (remaining_item = bucket, 20000 ticks, 0 outputs).
     let .Some(r0) = craft.MrcpView.recipe_at(view, raw.view_of(), 0u32) else { assert false; return }
     assert r0.duration_ticks == 20000u32 && r0.out_len == 0u16
@@ -532,7 +586,7 @@ test "jvmt_all_recipes_zero_duplicate_hashes_and_mrcp_runtime_roundtrip" {
 
     // Load into `JeiRuntimeState` and open every dynamic category with zero generic fallbacks created.
     let st: JeiRuntimeState = JeiRuntimeState.new()
-    assert load_vanilla_synthetic_recipes(mut st) is .Ok(1320u32)
+    assert load_vanilla_synthetic_recipes(mut st) is .Ok(1530u32)
     assert RecipeCategoryRegistry.len(st.categories) == JEI_TOTAL_CATEGORY_COUNT
     assert jei_open_category(mut st, recipe_type_hash("minecraft:fuel"))
     assert jei_open_category(mut st, recipe_type_hash("minecraft:composting"))
