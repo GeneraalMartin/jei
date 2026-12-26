@@ -5593,6 +5593,111 @@ test "jei_v2_search_modes_decide_what_a_search_finds" {
     assert !set_search_modes(mut st, JeiSearchModes.prefix_only())
 }
 
+test "jei_v2_search_completion_follows_the_text_cursor" {
+    let b: JhkLiveBox = jhk_fresh_box(1u64)
+    b.state.catalog = jvl_t_modes_state().catalog
+    jhk_update_completion(mut b, "refined", 7u32)
+    assert !b.completion.open
+    jhk_update_completion(mut b, "grid @ref", 9u32)
+    assert b.completion.open && b.completion.kind == .Mod && b.completion.suggestions.len() == 1u64
+
+    // Escape closes the popup, and it stays closed until the text or the cursor changes.
+    assert jhk_dismiss_completion(mut b) && !b.completion.open && b.completion_refocus_until > 0u64
+    assert !jhk_dismiss_completion(mut b)
+    jhk_update_completion(mut b, "grid @ref", 9u32)
+    assert !b.completion.open
+    // Inside a word there is nothing to complete, before a space there is.
+    jhk_update_completion(mut b, "grid @ref", 7u32)
+    assert !b.completion.open
+    jhk_update_completion(mut b, "@ref grid", 4u32)
+    assert b.completion.open
+    let .Some((next, cursor)) = SearchCompletionOverlay.apply_selected(mut b.completion, "@ref grid") else {
+        assert false
+        return
+    }
+    assert next == "@\"Refined Storage\" grid" && cursor == 18u32
+
+    // A suggestion that is already typed is not offered, and a Disabled prefix offers nothing.
+    let color: str = b.state.catalog.colors[1u64].clone()
+    let full: str = "^${color}"
+    jhk_update_completion(mut b, full, full.len().to_u32())
+    assert !b.completion.open
+    let _: bool = set_search_modes(mut b.state, jvl_t_modes_all(.Disabled, true))
+    b.state.resource_id_search = .Disabled
+    let prefixes: [str; 5] = ["@", "#", "%", "^", "&"]
+    let i: u64 = 0u64
+    while i < 5u64 {
+        jhk_update_completion(mut b, prefixes[i], 1u32)
+        assert !b.completion.open
+        i += 1u64
+    }
+}
+
+test "jei_v2_escape_closes_the_completion_popup_before_the_search" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer marrow.sim_close(move sim)
+    let b: JhkLiveBox = jhk_fresh_box(1u64)
+    b.state.catalog = jvl_t_modes_state().catalog
+    b.state.key_focus = KeyFocus.TextInput
+    jhk_update_completion(mut b, "@ref", 4u32)
+    assert b.completion.open
+    let i: u64 = 0u64
+    while i < 2u64 {
+        marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
+        let (used, _): (bool, bool) = provide { marrow.SimHost(sim) } {
+            jhk_try_dismiss_search_on_escape(mut b, i, 0u8, true, true, true, false, true, 0u64, true, KeyFocus.TextInput)
+        }
+        assert used && !b.completion.open
+        assert (b.state.key_focus == KeyFocus.TextInput) == (i == 0u64)
+        marrow.sim_set_key(sim, marrow.KEY_ESCAPE, false)
+        provide { marrow.SimHost(sim) } {
+            let _: (bool, bool) = jhk_try_dismiss_search_on_escape(mut b, i, 0u8, true, true, true, false, true, 0u64, true, KeyFocus.TextInput)
+        }
+        i += 1u64
+    }
+}
+
+test "jei_v2_search_completion_popup_stays_on_the_screen_and_scrolls" {
+    let ov: SearchCompletionOverlay = SearchCompletionOverlay.new()
+    let bar: marrow.Rect = marrow.rect(560.0f32, 330.0f32, 60.0f32, 20.0f32)
+    assert search_completion_rect(ov, bar, true, 640.0f32).w == 0.0f32
+    let ids: Vec<str> = Vec.new<str>()
+    let i: u64 = 0u64
+    while i < 10u64 {
+        ids.push("a${i}")
+        i += 1u64
+    }
+    let none: Vec<str> = Vec.new<str>()
+    SearchCompletionOverlay.update(mut ov, "&a", 2u32, none.view_of(), none.view_of(), none.view_of(), none.view_of(), none.view_of(), ids.view_of())
+    let r: marrow.Rect = search_completion_rect(ov, bar, true, 640.0f32)
+    assert r.x == 520.0f32 && r.w == 120.0f32 && r.y + r.h == 329.0f32
+    assert search_completion_rect(ov, bar, false, 640.0f32).y == 351.0f32
+    assert search_completion_rect(ov, marrow.rect(std.f32.NAN, 0.0f32, 60.0f32, 20.0f32), true, 640.0f32).w == 0.0f32
+
+    SearchCompletionOverlay.scroll(mut ov, false)
+    assert ov.scroll_offset == 0u32
+    i = 0u64
+    while i < 5u64 {
+        SearchCompletionOverlay.scroll(mut ov, true)
+        i += 1u64
+    }
+    assert ov.scroll_offset == 2u32 && ov.selected == 0u32
+}
+
+test "jei_v2_search_completion_setting_survives_a_restart" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer marrow.sim_close(move sim)
+    provide { marrow.SimHost(sim) } {
+        let first: JhkLiveBox = jhk_fresh_box(1u64)
+        assert first.config.search_completion
+        first.config.search_completion = false
+        let _: bool = jhk_apply_config_to_state(mut first)
+        let next: JhkLiveBox = jhk_fresh_box(2u64)
+        jhk_load_config_cfg(mut next)
+        assert next.config == first.config && !next.config.search_completion
+    }
+}
+
 test "jei_v2_short_mod_names_can_be_turned_off" {
     let st: JeiRuntimeState = jvl_t_modes_state()
     set_search_query(mut st, "@rs")
