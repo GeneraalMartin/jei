@@ -640,6 +640,48 @@ priv fn jvs_is_minecraft_path(id: str, path: str) -> bool {
 // Public API
 // ---------------------------------------------------------------------------
 
+priv const JVS_ARMOR_SLOTS: [str; 4] = ["_helmet", "_chestplate", "_leggings", "_boots"]
+priv const JVS_ARMOR_MATERIALS: [str; 7] = ["leather", "copper", "golden", "chainmail", "iron", "diamond", "netherite"]
+/// Armor points per material, in the order of `JVS_ARMOR_SLOTS`.
+priv const JVS_ARMOR_POINTS: [u16; 28] = [
+    1u16, 3u16, 2u16, 1u16,
+    2u16, 4u16, 3u16, 1u16,
+    2u16, 5u16, 3u16, 1u16,
+    2u16, 5u16, 4u16, 1u16,
+    2u16, 6u16, 5u16, 2u16,
+    3u16, 8u16, 6u16, 3u16,
+    3u16, 8u16, 6u16, 3u16,
+]
+
+/// Armor points of a vanilla armor item, or `0`. `VCAT` does not carry them.
+@budget(max_heap_allocs: 0)
+priv fn jvs_vanilla_armor(id: str) -> u16 {
+    let b: [u8] = id
+    if std.bytes.eq(b, "minecraft:turtle_helmet") {
+        return 2u16
+    }
+    let ns: [u8] = "minecraft:"
+    let m: u64 = 0u64
+    while m < 7u64 {
+        let mat: [u8] = JVS_ARMOR_MATERIALS[m]
+        let s: u64 = 0u64
+        while s < 4u64 {
+            let slot: [u8] = JVS_ARMOR_SLOTS[s]
+            let mid: u64 = ns.len() + mat.len()
+            if b.len() == mid + slot.len()
+                && std.bytes.eq(b[0u64..ns.len()], ns)
+                && std.bytes.eq(b[ns.len()..mid], mat)
+                && std.bytes.eq(b[mid..b.len()], slot)
+            {
+                return JVS_ARMOR_POINTS[m * 4u64 + s]
+            }
+            s += 1u64
+        }
+        m += 1u64
+    }
+    0u16
+}
+
 /// Decodes a `VCAT` v1 binary registry snapshot and appends every entry into `cat`
 /// via `JeiCatalog.add_uid_with_meta`.
 ///
@@ -705,6 +747,7 @@ pub fn jei_ingest_vcat_into_catalog(mut cat: JeiCatalog, vcat_bytes: [u8]) -> u3
         let display_name: str = jvs_bytes_to_str(name_slice)
         let creative_tab: str = jvs_bytes_to_str(tab_slice)
         let durability: u32 = if max_damage > 0i32 { max_damage.to_u32() } else { 0u32 }
+        let armor: u16 = jvs_vanilla_armor(resource_id)
         let uid: IngredientUid = if kind == JEI_VCAT_KIND_FLUID {
             IngredientUid.fluid(id_hash, component.META_ID_EMPTY)
         } else {
@@ -725,7 +768,7 @@ pub fn jei_ingest_vcat_into_catalog(mut cat: JeiCatalog, vcat_bytes: [u8]) -> u3
                 creative_tab: creative_tab
                 color: ""
                 max_stack: max_stack
-                armor: 0u16
+                armor: armor
                 durability: durability
                 creative_order: CREATIVE_ORDER_UNSET
             },

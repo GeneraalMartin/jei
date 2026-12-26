@@ -127,6 +127,9 @@ pub const JEI_CFG_CENTER_SEARCH: str = "jei.center_search"
 /// `marrow.Save` config key controlling resource ID search mode (`"0"` Enabled, `"1"` RequirePrefix, `"2"` Disabled).
 pub const JEI_CFG_RESOURCE_ID_SEARCH: str = "jei.resource_id_search"
 
+/// `marrow.Save` config key storing the ingredient sort order as seven digits (`IngredientSortStage.to_u32`).
+pub const JEI_CFG_SORT_STAGES: str = "jei.sort_stages"
+
 /// `marrow.Save` config key storing persisted `code:mods` chords for the 36 configurable keybinds.
 pub const JEI_CFG_KEYBINDS: str = "jei.keybinds"
 
@@ -1442,6 +1445,44 @@ priv fn jhk_config_option_set(mut cfg: JeiConfig, idx: u64, v: u32) -> bool {
     true
 }
 
+priv fn jhk_encode_sort_stages(stages: [IngredientSortStage; 7]) -> str {
+    let out: str = ""
+    let i: u64 = 0u64
+    while i < CONFIG_SORT_STAGE_COUNT {
+        out.push("${IngredientSortStage.to_u32(stages[i])}")
+        i += 1u64
+    }
+    out
+}
+
+/// Reads a sort order saved by `jhk_encode_sort_stages`. Returns `.None` unless `raw` names every
+/// stage exactly once.
+priv fn jhk_decode_sort_stages(raw: str) -> Option<[IngredientSortStage; 7]> {
+    let b: [u8] = raw
+    if b.len() != CONFIG_SORT_STAGE_COUNT {
+        return .None
+    }
+    let out: [IngredientSortStage; 7] = JEI_DEFAULT_SORT_STAGES
+    let seen: [bool; 7] = [false; 7]
+    let i: u64 = 0u64
+    while i < CONFIG_SORT_STAGE_COUNT {
+        if b[i] < '0' || b[i] > '6' {
+            return .None
+        }
+        let v: u32 = (b[i] - '0').to_u32()
+        let .Some(stage) = IngredientSortStage.from_u32(v) else {
+            return .None
+        }
+        if seen[v.to_u64()] {
+            return .None
+        }
+        seen[v.to_u64()] = true
+        out[i] = stage
+        i += 1u64
+    }
+    .Some(out)
+}
+
 priv fn jhk_save_config_cfg(cfg: JeiConfig) needs { marrow.Save } {
     let oi: u64 = 0u64
     while oi < JHK_CONFIG_OPTION_COUNT {
@@ -1460,6 +1501,7 @@ priv fn jhk_save_config_cfg(cfg: JeiConfig) needs { marrow.Save } {
     let bg_v: u32 = GridBgStyle.to_u32(cfg.bg_style)
     marrow.Save.cfg_set(JHK_BG_STYLE_CFG_KEY, if bg_v == 0u32 { "0" } else if bg_v == 1u32 { "1" } else if bg_v == 2u32 { "2" } else { "3" })
     marrow.Save.cfg_set(JEI_CFG_KEYBINDS, jhk_encode_keybinds_cfg(cfg))
+    marrow.Save.cfg_set(JEI_CFG_SORT_STAGES, jhk_encode_sort_stages(cfg.sort_stages))
 }
 
 priv fn jhk_load_config_cfg(mut box_val: JhkLiveBox) needs { marrow.Save } {
@@ -1531,6 +1573,12 @@ priv fn jhk_load_config_cfg(mut box_val: JhkLiveBox) needs { marrow.Save } {
         if box_val.state.state.query.len() > 0u64 {
             box_val.rows_dirty = true
         }
+    }
+    if jhk_decode_sort_stages(marrow.Save.cfg_get(JEI_CFG_SORT_STAGES, "")) is .Some(stages) {
+        box_val.config.sort_stages = stages
+    }
+    if jh_store_sort_stages(mut box_val.state, box_val.config.sort_stages) {
+        box_val.rows_dirty = true
     }
     let bg_s: str = marrow.Save.cfg_get(JHK_BG_STYLE_CFG_KEY, "")
     if bg_s == "0" || bg_s == "1" || bg_s == "2" || bg_s == "3" {
@@ -4577,6 +4625,9 @@ priv fn jhk_apply_config_to_state(mut box_val: JhkLiveBox) -> bool needs { marro
     if box_val.state.resource_id_search != box_val.config.resource_id_search {
         set_resource_id_search_mode(mut box_val.state, box_val.config.resource_id_search)
         box_val.state.state.page = 0u32
+        box_val.rows_dirty = false
+    }
+    if set_sort_stages(mut box_val.state, box_val.config.sort_stages) {
         box_val.rows_dirty = false
     }
     jhk_sync_core_keybinds_from_config(mut box_val.state, box_val.config)
